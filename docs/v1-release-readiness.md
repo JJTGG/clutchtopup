@@ -34,8 +34,11 @@ credentials or .env files and installed dependencies, run:
 
 ```sh
 bash tests/browser/run-local.sh
-# Optional interactive-engine test (requires Python Playwright and Chromium):
-CHROMIUM_PATH=/path/to/chromium bash tests/browser/run-local.sh browser
+# Browser gate (install in a fresh Python virtual environment):
+python -m pip install --only-binary=:all: --no-deps -r tests/browser/requirements.txt
+python -m pip check
+python -m playwright install --with-deps chromium
+bash tests/browser/run-local.sh browser
 ```
 
 The runner binds only loopback, starts fresh synthetic PGlite and a minimal
@@ -45,10 +48,11 @@ server-action forms and exercises catalog, account authentication, order
 creation, exact price, history, cross-account denial, admin authorization and
 disabled webhooks; it asserts one order, zero payments and zero dispatches.
 The shim is not real Supabase Auth/PostgREST. The HTTP run passed with
-85 local tests and 10 cumulative recovered-schema scenarios. The browser
-launch failed because the Chromium executable was missing; the browser test
-is not verified until a working Chromium binary is available, and the tests do not use or
-fund any supplier. Build-only and local simulated role tests are necessary,
+85 local tests and 10 cumulative recovered-schema scenarios. The separate browser CI job installs pinned Playwright and its matching
+Chromium binary, then runs the same application against a fresh fixture.
+The browser result must be verified from CI logs; an operating-system
+Chromium override is optional for local runs. The tests do not use or fund
+any supplier. Build-only and local simulated role tests are necessary,
 not sufficient.
 
 ## Release gate register
@@ -57,7 +61,7 @@ not sufficient.
 |---|---|---|
 | Pinned tooling, TypeScript, unit/contract tests | Local pass | CI must repeat the exact branch commit |
 | Combined schema, application build, HTTP integration | Local pass | PGlite + synthetic HTTP/auth; no Supabase parity |
-| Browser end-to-end and real auth | Blocked | Working Chromium; signup confirmation, session expiry/logout, mobile UX, real Auth settings |
+| Browser end-to-end and real auth | Awaiting browser CI evidence | Chromium setup is automated; real Auth settings, signup confirmation and session expiry/logout remain unverified |
 | Actual multi-session PostgreSQL | Awaiting native CI evidence | Disposable PostgreSQL 17 service; role/RLS parity against recovered schema and additional races remain open |
 | Migration and rollback | Blocked | Recover baseline again before cutover; reviewed migration packaging, backup/restore, privileges and compatibility |
 | Live payment readiness | Blocked | Independent real sandbox verification, signed fixtures, settlement/reversal evidence, merchant compliance, production approval |

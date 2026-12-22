@@ -47,3 +47,28 @@ jobs:
         env:
           CTU_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: python3 tests/postgres/concurrency.py
+
+
+  browser-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+      - run: npm install --global --ignore-scripts pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install pinned Playwright and matching Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ctu-browser"
+          source "$RUNNER_TEMP/ctu-browser/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps -r tests/browser/requirements.txt
+          python -m pip check
+          python -m playwright install --with-deps chromium
+      - name: Isolated Chromium end-to-end test
+        run: |
+          source "$RUNNER_TEMP/ctu-browser/bin/activate"
+          bash tests/browser/run-local.sh browser
