@@ -1573,3 +1573,11 @@ button {
     width: 100%;
   }
 }
+/* Ownership-scoped order history and review queues. */
+.lifecycle-list { list-style: none; padding: 0; margin: 1rem 0; }
+.lifecycle-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.lifecycle-list li > div { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.lifecycle-list li span, .lifecycle-note { font-size: 0.875rem; opacity: 0.8; }
+.lifecycle-nav { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin: 1rem 0; }
+.lifecycle-nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; }
+@media (max-width: 580px) { .lifecycle-list li { align-items: flex-start; flex-direction: column; } }

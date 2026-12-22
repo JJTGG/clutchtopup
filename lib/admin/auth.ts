@@ -8,10 +8,10 @@ export async function requireAdmin() {
   const supabase = await createClient();
 
   const {
-    data: { user },
+    data: { user }, error: authError,
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (authError || !user || user.is_anonymous) {
     redirect("/auth/login");
   }
 

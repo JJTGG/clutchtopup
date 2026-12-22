@@ -1,514 +1,58 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-
-import { SiteFooter } from "@/components/storefront/SiteFooter";
-import { SiteHeader } from "@/components/storefront/SiteHeader";
-import { createClient } from "@/lib/supabase/server";
-
+import {notFound} from "next/navigation";
+import {SiteFooter} from "@/components/storefront/SiteFooter";
+import {SiteHeader} from "@/components/storefront/SiteHeader";
+import {createClient} from "@/lib/supabase/server";
+import {customerOrder} from "@/lib/orders/lifecycle";
+import {statusLabel,paymentLabels,deliveryLabels,money} from "@/lib/orders/lifecycle-contract";
 import PayButton from "./pay-button";
 
-export const dynamic = "force-dynamic";
+export const dynamic="force-dynamic";
 
-type PaymentStatus =
-  | "pending"
-  | "confirmed"
-  | "failed"
-  | "abandoned"
-  | "reversed"
-  | "refunded";
-
-type FulfillmentStatus =
-  | "queued"
-  | "processing"
-  | "successful"
-  | "pending"
-  | "failed";
-
-function paymentLabel(status: PaymentStatus | null) {
-  switch (status) {
-    case "confirmed":
-      return "Payment confirmed";
-    case "failed":
-      return "Payment failed";
-    case "abandoned":
-      return "Payment abandoned";
-    case "reversed":
-      return "Payment reversed";
-    case "refunded":
-      return "Payment refunded";
-    case "pending":
-    default:
-      return "Awaiting payment";
+export default async function OrderPage({params}:{params:Promise<{orderNumber:string}>}){
+  const {orderNumber}=await params;
+  const client=await createClient();
+  const {data:{user},error}=await client.auth.getUser();
+  if(error||!user||user.is_anonymous)notFound();
+  let order;
+  try{order=await customerOrder(orderNumber);}catch{
+    return <><SiteHeader/><main className="storefront-shell order-page"><h1>Order tracking unavailable</h1><p>We cannot verify your order status right now. Do not start another payment. Try refreshing later.</p><Link href="/orders">Order history</Link></main></>;
   }
-}
-
-function fulfillmentLabel(
-  status: FulfillmentStatus | null,
-  paymentConfirmed: boolean,
-) {
-  if (!paymentConfirmed) {
-    return "Waiting for payment";
-  }
-
-  switch (status) {
-    case "successful":
-      return "Top-up delivered";
-    case "processing":
-      return "Top-up is being delivered";
-    case "pending":
-      return "Top-up is still processing";
-    case "failed":
-      return "Top-up delivery failed";
-    case "queued":
-      return "Top-up queued for delivery";
-    default:
-      return "Waiting to start";
-  }
-}
-
-function paymentTone(status: PaymentStatus | null) {
-  switch (status) {
-    case "confirmed":
-      return "complete";
-    case "failed":
-    case "abandoned":
-    case "reversed":
-    case "refunded":
-      return "failed";
-    default:
-      return "active";
-  }
-}
-
-function fulfillmentTone(
-  status: FulfillmentStatus | null,
-  paymentConfirmed: boolean,
-) {
-  if (!paymentConfirmed) {
-    return "waiting";
-  }
-
-  switch (status) {
-    case "successful":
-      return "complete";
-    case "failed":
-      return "failed";
-    case "processing":
-    case "pending":
-    case "queued":
-      return "active";
-    default:
-      return "waiting";
-  }
-}
-
-export default async function OrderPage({
-  params,
-}: {
-  params: Promise<{ orderNumber: string }>;
-}) {
-  const { orderNumber } = await params;
-
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    notFound();
-  }
-
-  const { data: order, error: orderError } =
-    await supabase
-      .from("orders")
-      .select(`
-        id,
-        order_number,
-        status,
-        currency,
-        subtotal,
-        discount,
-        total,
-        created_at,
-        order_items (
-          id,
-          product_name,
-          unit_price,
-          quantity,
-          subtotal
-        )
-      `)
-      .eq("order_number", orderNumber)
-      .eq("user_id", user.id)
-      .single();
-
-  if (orderError || !order) {
-    notFound();
-  }
-
-  const [{ data: payment }, { data: fulfillment }] =
-    await Promise.all([
-      supabase
-        .from("payments")
-        .select("status, provider_reference")
-        .eq("order_id", order.id)
-        .order("created_at", {
-          ascending: false,
-        })
-        .limit(1)
-        .maybeSingle(),
-
-      supabase
-        .from("fulfillment_requests")
-        .select("status, provider_reference")
-        .eq("order_id", order.id)
-        .order("created_at", {
-          ascending: false,
-        })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-
-  const paymentStatus =
-    (payment?.status as PaymentStatus | null) ?? null;
-
-  const fulfillmentStatus =
-    (fulfillment?.status as FulfillmentStatus | null) ?? null;
-
-  const paymentConfirmed =
-    paymentStatus === "confirmed" ||
-    order.status === "paid" ||
-    order.status === "processing" ||
-    order.status === "completed";
-
-  const fulfillmentComplete =
-    fulfillmentStatus === "successful" ||
-    order.status === "completed";
-
-  const canPay =
-    process.env.CTU_PAYMENT_INITIALIZATION_ENABLED === "true" &&
-    order.status === "pending" &&
-    !paymentConfirmed &&
-    (paymentStatus === null ||
-      paymentStatus === "pending");
-
-  const missionComplete =
-    order.status === "completed" ||
-    fulfillmentComplete;
-
-  const paymentToneValue =
-    paymentTone(paymentStatus);
-
-  const fulfillmentToneValue =
-    fulfillmentTone(
-      fulfillmentStatus,
-      paymentConfirmed,
-    );
-
-  return (
-    <>
-      <SiteHeader />
-
-      <main className="storefront-shell order-page">
-        <div className="order-heading">
-          <Link
-            href="/games"
-            className="back-link"
-          >
-            ← Back to games
-          </Link>
-
-          <p className="eyebrow">
-            ORDER {order.order_number}
-          </p>
-
-          <h1>
-            {missionComplete
-              ? "Mission complete."
-              : "Mission status."}
-          </h1>
-
-          <p className="lead">
-            {missionComplete
-              ? "Your top-up has been delivered."
-              : paymentConfirmed
-                ? "Your payment is confirmed. We’re handling the delivery."
-                : "Your order is ready for the next step."}
-          </p>
+  if(!order)notFound();
+  const canPay=order.can_pay&&Boolean(user.email&&user.email_confirmed_at)&&
+    process.env.CTU_PAYMENT_INITIALIZATION_ENABLED==="true"&&
+    (process.env.MONNIFY_BASE_URL??"https://sandbox.monnify.com")==="https://sandbox.monnify.com";
+  return <><SiteHeader/><main className="storefront-shell order-page">
+    <header className="order-heading">
+      <Link className="back-link" href="/orders">Order history</Link>
+      <p className="eyebrow">Order {order.order_number}</p>
+      <h1>{statusLabel(order)}</h1>
+      <p className="lead">Payment and delivery are verified separately.</p>
+    </header>
+    <div className="order-layout"><section className="order-main">
+      <section className="order-status-card">
+        <h2>Order tracking</h2>
+        <div className="order-timeline">
+          <div className="order-step complete"><div className="order-step-marker">1</div><div><p className="order-step-label">Order</p><strong>Received</strong></div></div>
+          <div className={"order-step "+(order.payment_state==="confirmed"?"complete":order.review_required?"failed":"active")}><div className="order-step-marker">2</div><div><p className="order-step-label">Payment</p><strong>{paymentLabels[order.payment_state]}</strong></div></div>
+          <div className={"order-step "+(order.delivery_state==="delivered"&&!order.review_required?"complete":order.delivery_state==="review"?"failed":"waiting")}><div className="order-step-marker">3</div><div><p className="order-step-label">Delivery</p><strong>{deliveryLabels[order.delivery_state]}</strong></div></div>
         </div>
-
-        <div className="order-layout">
-          <section className="order-main">
-            <div className="order-status-card">
-              <div className="order-status-card-heading">
-                <div>
-                  <p className="eyebrow">
-                    MISSION STATUS
-                  </p>
-
-                  <h2>
-                    {missionComplete
-                      ? "Complete"
-                      : "In progress"}
-                  </h2>
-                </div>
-
-                <span
-                  className={`order-status-indicator ${missionComplete ? "complete" : "active"}`}
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div className="order-timeline">
-                <div className="order-step complete">
-                  <div className="order-step-marker">
-                    ✓
-                  </div>
-
-                  <div>
-                    <p className="order-step-label">
-                      ORDER CREATED
-                    </p>
-
-                    <strong>
-                      Order received
-                    </strong>
-
-                    <span>
-                      {order.order_number}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`order-step ${paymentToneValue}`}
-                >
-                  <div className="order-step-marker">
-                    {paymentStatus === "confirmed"
-                      ? "✓"
-                      : paymentStatus ===
-                          "failed" ||
-                        paymentStatus ===
-                          "abandoned" ||
-                        paymentStatus ===
-                          "reversed" ||
-                        paymentStatus ===
-                          "refunded"
-                        ? "!"
-                        : "2"}
-                  </div>
-
-                  <div>
-                    <p className="order-step-label">
-                      PAYMENT
-                    </p>
-
-                    <strong>
-                      {paymentLabel(
-                        paymentStatus,
-                      )}
-                    </strong>
-
-                    <span>
-                      {paymentConfirmed
-                        ? "Your payment has been verified."
-                        : "Payment is required before delivery can begin."}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`order-step ${fulfillmentToneValue}`}
-                >
-                  <div className="order-step-marker">
-                    {fulfillmentStatus ===
-                    "successful"
-                      ? "✓"
-                      : fulfillmentStatus ===
-                        "failed"
-                        ? "!"
-                        : "3"}
-                  </div>
-
-                  <div>
-                    <p className="order-step-label">
-                      FULFILLMENT
-                    </p>
-
-                    <strong>
-                      {fulfillmentLabel(
-                        fulfillmentStatus,
-                        paymentConfirmed,
-                      )}
-                    </strong>
-
-                    <span>
-                      {paymentConfirmed
-                        ? "The top-up delivery status is tracked here."
-                        : "Delivery begins after payment is confirmed."}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`order-step ${
-                    missionComplete
-                      ? "complete"
-                      : "waiting"
-                  }`}
-                >
-                  <div className="order-step-marker">
-                    {missionComplete
-                      ? "✓"
-                      : "4"}
-                  </div>
-
-                  <div>
-                    <p className="order-step-label">
-                      COMPLETE
-                    </p>
-
-                    <strong>
-                      {missionComplete
-                        ? "Mission complete"
-                        : "Waiting for delivery"}
-                    </strong>
-
-                    <span>
-                      {missionComplete
-                        ? "Your purchase has been fulfilled."
-                        : "This step completes automatically after successful delivery."}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {canPay && (
-              <div className="order-payment-card">
-                <div>
-                  <p className="eyebrow">
-                    PAYMENT REQUIRED
-                  </p>
-
-                  <h2>
-                    Complete your payment.
-                  </h2>
-
-                  <p>
-                    Your order has been created.
-                    Continue to Monnify to complete
-                    payment.
-                  </p>
-                </div>
-
-                <PayButton orderId={order.id} />
-              </div>
-            )}
-
-            {paymentStatus === "failed" && (
-              <div className="order-message error">
-                <strong>
-                  Payment was not completed.
-                </strong>
-
-                <span>
-                  Please contact support before attempting another payment.
-                </span>
-              </div>
-            )}
-
-            {paymentConfirmed &&
-              fulfillmentStatus !==
-                "successful" &&
-              fulfillmentStatus !== "failed" && (
-                <div className="order-message">
-                  <strong>
-                    Payment confirmed.
-                  </strong>
-
-                  <span>
-                    Your top-up is being handled
-                    separately from payment. You do
-                    not need to pay again.
-                  </span>
-                </div>
-              )}
-
-            {fulfillmentStatus === "failed" && (
-              <div className="order-message error">
-                <strong>
-                  Top-up delivery needs attention.
-                </strong>
-
-                <span>
-                  Payment is separate from fulfillment,
-                  so this does not mean your payment
-                  failed.
-                </span>
-              </div>
-            )}
-          </section>
-
-          <aside className="order-summary">
-            <p className="eyebrow">
-              ORDER SUMMARY
-            </p>
-
-            {order.order_items.map((item) => (
-              <div
-                key={item.id}
-                className="order-summary-item"
-              >
-                <div>
-                  <strong>
-                    {item.product_name}
-                  </strong>
-
-                  <span>
-                    Quantity: {item.quantity}
-                  </span>
-                </div>
-
-                <strong>
-                  {order.currency}{" "}
-                  {Number(
-                    item.subtotal,
-                  ).toLocaleString()}
-                </strong>
-              </div>
-            ))}
-
-            <div className="order-summary-total">
-              <span>Total</span>
-
-              <strong>
-                {order.currency}{" "}
-                {Number(
-                  order.total,
-                ).toLocaleString()}
-              </strong>
-            </div>
-
-            <div className="order-summary-meta">
-              <span>Order number</span>
-              <strong>{order.order_number}</strong>
-            </div>
-
-            <Link
-              href="/games"
-              className="order-secondary-action"
-            >
-              Top up another game →
-            </Link>
-          </aside>
-        </div>
-      </main>
-
-      <div className="storefront-shell">
-        <SiteFooter />
-      </div>
-    </>
-  );
+      </section>
+      {order.review_required?<div className="order-message error"><strong>Order needs review</strong><span>Do not make another payment. Keep this order number for support.</span></div>:
+        order.payment_state==="verification_pending"?<div className="order-message"><strong>Payment verification pending</strong><span>Do not pay again while this order is being verified.</span></div>:
+        canPay?<div className="order-payment-card"><div><h2>{order.payment_state==="checkout_ready"?"Continue checkout":"Complete payment"}</h2><p>Continue to the configured payment checkout.</p></div><PayButton orderId={order.id}/></div>:
+        order.can_pay?<div className="order-message"><strong>Checkout unavailable</strong><span>Payment is not currently available for this order.</span></div>:null}
+      <section className="order-status-card"><h2>Transaction records</h2>
+        {order.transactions.length===0?<p>No transaction records yet.</p>:<ul className="lifecycle-list">{order.transactions.slice(0,50).map(t=>
+          <li key={t.id}><div><strong>{t.type} · {t.status}</strong><span>{new Date(t.created_at).toISOString().slice(0,10)}</span></div><strong>{money(t.currency,t.amount)}</strong></li>)}</ul>}
+        {order.transactions.length>50&&<p>Showing the latest 50 records only.</p>}
+        <p className="lifecycle-note">Recorded transactions are not proof of bank settlement or a completed refund.</p>
+      </section>
+    </section><aside className="order-summary"><h2>Order summary</h2>
+      {order.items.slice(0,100).map(item=><div className="order-summary-item" key={item.id}><div><strong>{item.name}</strong><span>Quantity: {item.quantity}</span></div><strong>{money(order.currency,item.subtotal)}</strong></div>)}
+      {order.items.length>100&&<p>Showing 100 items only.</p>}
+      <div className="order-summary-total"><span>Total</span><strong>{money(order.currency,order.total)}</strong></div>
+      <Link className="order-secondary-action" href="/games">Browse games</Link>
+    </aside></div>
+  </main><div className="storefront-shell"><SiteFooter/></div></>;
 }

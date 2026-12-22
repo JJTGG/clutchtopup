@@ -25,6 +25,11 @@ export default async function AdminPage() {
       </header>
 
       <section className="admin-grid">
+        <Link href="/admin/operations" className="admin-card">
+          <h2>Order operations</h2>
+          <p>Review pending and exceptional payment and delivery records.</p>
+          <span>Open review queues</span>
+        </Link>
         <Link
           href="/admin/products"
           className="admin-card"

@@ -31,9 +31,7 @@ export async function SiteHeader() {
           </Link>
 
           {user && !isAnonymous ? (
-            <Link href="/account">
-              Account
-            </Link>
+            <><Link href="/orders">Orders</Link><Link href="/account">Account</Link></>
           ) : (
             <Link href="/auth/login">
               Log in

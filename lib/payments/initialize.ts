@@ -15,7 +15,7 @@ export async function initializePayment(orderId: string): Promise<PaymentInitial
 
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user || !user.email || !user.email_confirmed_at) {
+  if (error || !user || user.is_anonymous || !user.email || !user.email_confirmed_at) {
     throw new Error("Sign in with a verified email to pay.");
   }
 

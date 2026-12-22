@@ -146,8 +146,12 @@ BEGIN
         OR EXISTS (SELECT 1 FROM public.transactions t WHERE t.reference='payment:'||v_payment_id::text||':confirmed')
         OR EXISTS (SELECT 1 FROM public.transactions t WHERE t.order_id=v_order_id AND t.type='payment' AND t.status='confirmed') THEN
         v_reason:='late_or_inconsistent_settlement';
+      ELSIF EXISTS (SELECT 1 FROM public.refunds r WHERE r.order_id=v_order_id AND r.status IN ('pending','processing','completed')) THEN
+        v_reason:='refund_requires_review';
       ELSIF EXISTS (SELECT 1 FROM public.payment_verification_observations_v1 vo
-          WHERE vo.payment_id=v_payment_id AND vo.disposition='review') THEN
+          WHERE vo.payment_id=v_payment_id AND vo.disposition='review')
+        OR EXISTS (SELECT 1 FROM public.payment_verification_inbox_v1 e
+          WHERE e.merchant_reference=p_merchant_reference AND e.state='review') THEN
         v_reason:='unresolved_prior_review';
       ELSE
         -- Unique provider reference protects cross-order races. A conflict

@@ -14,3 +14,9 @@ ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.transactions TO service_role;
 ALTER TABLE public.orders ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
 CREATE FUNCTION public.confirm_payment_atomic(uuid,text,numeric,text) RETURNS void LANGUAGE sql AS $$ SELECT NULL::void $$;
+
+CREATE TYPE public.refund_status AS ENUM ('pending','processing','completed','failed','cancelled');
+CREATE TABLE public.refunds(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid NOT NULL REFERENCES public.orders(id),
+ payment_id uuid NOT NULL REFERENCES public.payments(id),amount numeric(18,2) NOT NULL,currency text NOT NULL,
+ status public.refund_status NOT NULL DEFAULT 'pending');
+GRANT SELECT ON public.refunds TO service_role;

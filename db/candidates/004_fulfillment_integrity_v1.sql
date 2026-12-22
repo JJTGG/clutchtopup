@@ -99,6 +99,8 @@ BEGIN
        AND v.merchant_reference=p.metadata->>'merchant_reference'
        AND v.provider_status='PAID' AND v.amount_text::numeric=o.total AND v.currency=o.currency)
      OR EXISTS(SELECT 1 FROM public.payment_verification_observations_v1 v WHERE v.payment_id=p.id AND v.disposition='review')
+     OR EXISTS(SELECT 1 FROM public.payment_verification_inbox_v1 e WHERE e.merchant_reference=p.metadata->>'merchant_reference' AND e.state='review')
+     OR EXISTS(SELECT 1 FROM public.refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','completed'))
      OR EXISTS(SELECT 1 FROM public.transactions t WHERE t.order_id=o.id AND
        (t.type<>'payment' OR t.reference<>'payment:'||p.id::text||':confirmed')) THEN
     RAISE EXCEPTION 'Verified payment required.';
@@ -203,7 +205,9 @@ BEGIN
         AND t.reference='payment:'||p.id::text||':confirmed' AND t.metadata->>'provider_reference'=p.provider_reference)
       OR o.status NOT IN ('processing','completed')
       OR EXISTS(SELECT 1 FROM public.payment_verification_observations_v1 v WHERE v.payment_id=d.payment_id AND v.disposition='review')
-      OR EXISTS(SELECT 1 FROM public.transactions t WHERE t.order_id=o.id AND (t.type<>'payment' OR t.reference<>'payment:'||p.id::text||':confirmed'))
+      OR EXISTS(SELECT 1 FROM public.payment_verification_inbox_v1 e WHERE e.merchant_reference=p.metadata->>'merchant_reference' AND e.state='review')
+      OR EXISTS(SELECT 1 FROM public.refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','completed'))
+     OR EXISTS(SELECT 1 FROM public.transactions t WHERE t.order_id=o.id AND (t.type<>'payment' OR t.reference<>'payment:'||p.id::text||':confirmed'))
     THEN why:='payment_or_order_changed';
   ELSIF p_source='lookup' AND p_status='completed' AND p_delivered=d.quantity
       AND (o.status='processing' OR (o.status='completed' AND d.state='completed'))
