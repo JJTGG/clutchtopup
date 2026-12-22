@@ -42,7 +42,7 @@ def wait_for(sql, process):
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise AssertionError("Session exited before expected lock state")
+            raise AssertionError(f"Session exited before expected lock state: {process.stderr.read()}")
         if query(sql) == "t":
             return
         time.sleep(0.1)
@@ -118,8 +118,8 @@ insert into public.product_provider_mappings(id,product_id,provider_id,provider_
 values ('{MAP}','{PRODUCT}','{PROVIDER}','race-product','NGN',4),
        ('{MAP2}','{PRODUCT}','{PROVIDER2}','race-product','NGN',4);
 insert into public.supplier_capacity_v1(provider_id,currency,remaining,valid_until)
-values ('{PROVIDER}','NGN',8,clock_timestamp()+interval '30 minutes'),
-       ('{PROVIDER2}','NGN',100,clock_timestamp()+interval '30 minutes');
+values ('{PROVIDER}','NGN',8,clock_timestamp()+interval '4 minutes'),
+       ('{PROVIDER2}','NGN',100,clock_timestamp()+interval '4 minutes');
 """)
 
 def order(key, qty=2, user=A):
@@ -204,6 +204,7 @@ expect(query(confirm(eb, shared, mb)), "review|reference_owned_by_other_payment"
 print("PASS concurrent cross-order provider reference collision and review recovery", flush=True)
 
 other_paid = paid("capacity")
+query("update public.supplier_capacity_v1 set valid_until=clock_timestamp()+interval '4 minutes';")
 dispatch_id, _ = race(dispatch(oid), dispatch(other_paid), error="Supplier capacity unavailable.")
 expect(query(f"select remaining::text from public.supplier_capacity_v1 where provider_id='{PROVIDER}';"), "0.00")
 expect(query(f"select status::text from public.orders where id='{other_paid}';"), "paid")
