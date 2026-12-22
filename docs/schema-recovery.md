@@ -1,24 +1,35 @@
 # Database baseline recovery
 
-Status: **not recovered or verified**. No migration in this repository should be
-treated as a complete representation of the existing database. Do not run a
-reset, push, migration, or test against the deployed project.
+Status: **application catalog recovered; isolated structural checks passed;
+full Supabase restore still pending** (2026-12-22). No migration in this
+repository should be treated as a complete representation of the deployed
+database. Do not run a reset, push, migration, or integration test against the
+deployed project.
 
-Obtain an authorized schema-only export of application-owned schemas from the
-existing project using PostgreSQL 17-compatible tooling and a read-only database
-connection. Prefer a dedicated read-only role; keep credentials out of Git,
-shell history, and CI. Capture the installed extension versions and migration
-history separately. Do not export application rows, auth users, or secrets.
-Keep the raw schema export private until it has been reviewed for sensitive
-function bodies, defaults, comments, security-definer privileges, and grants.
+An authorized, read-only catalog capture recovered application schema
+definitions and metadata without exporting application rows, auth users or
+secrets. The raw capture and local reconstruction harness are retained
+privately, outside this public repository. The capture is not an atomic
+snapshot, native pg_dump, production backup or migration.
 
-Review tables, types, sequences, constraints, indexes, functions, triggers,
-policies, RLS flags, grants, and dependencies on managed schemas. A list of
-table names or migration names alone is not a recoverable schema.
+A fresh, in-memory PostgreSQL 17 reconstruction matched the captured
+application object definitions and effective table and public routine
+privileges. Synthetic authentication stand-ins were used to exercise the
+profile isolation boundary. The checks did not cover actual Supabase Auth,
+managed extensions, full role membership/default privileges, concurrency,
+payment processing or supplier execution.
 
-Validate a sanitized baseline by restoring it into a disposable local
-Supabase/PostgreSQL environment matching the deployed major version; compare
-the restored catalog with the source metadata and exercise authorization
-boundaries with synthetic fixtures. Only then record the baseline and migration
-strategy, without altering existing migration history. Production migration
-requires separate authorization and a verified restorable backup.
+## Remaining recovery gates
+
+- Obtain a private, schema-only native export using PostgreSQL 17-compatible
+  tooling and a read-only connection. Capture extension and migration history.
+- Review the export for sensitive definitions and verify application-owned
+  dependencies and grants; do not commit raw production metadata.
+- Restore into disposable local Supabase infrastructure and compare its
+  catalog, managed dependencies and authorization behavior.
+- Test transaction and idempotency invariants using synthetic fixtures only.
+- Establish a verified restorable backup and a migration strategy without
+  altering existing migration history.
+
+Production migration requires separate authorization and a verified restorable
+backup. Keep database credentials out of Git, shell history and CI.
