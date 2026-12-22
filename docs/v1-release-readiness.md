@@ -105,3 +105,15 @@ cannot atomically prevent a later exception from arriving during a network
 request. No live supplier adapter is enabled, no capacity is automatically
 released, and provider sandbox verification and recovered Supabase parity
 remain outstanding.
+
+## External sandbox probes
+
+A standalone Monnify probe uses the same HTTP transport as the application's
+server-only payment provider. It is not a database integration and cannot
+select the live Monnify host. See [the sandbox runbook](provider-sandbox-verification.md).
+Nexus has a separate unauthenticated, read-only status attestation probe;
+the configured origin must be independently confirmed as the supplier's
+sandbox. Neither probe submits any supplier order or attempts payment.
+Fixture tests verify transport behavior, not external service availability.
+Actual sandbox credentials and the verified Nexus origin are required before
+external claims can be marked passed.
