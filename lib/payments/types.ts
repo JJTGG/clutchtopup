@@ -9,9 +9,9 @@ export type PaymentStatus =
 export type PaymentRequest = {
   orderId: string;
   orderNumber: string;
-  amount: number;
+  amount: string;
   currency: string;
-  idempotencyKey: string;
+  merchantReference: string;
   customerEmail?: string;
 };
 

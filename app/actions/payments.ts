@@ -1,59 +1,25 @@
 "use server";
-
 import { redirect } from "next/navigation";
-
 import { initializePayment } from "@/lib/payments/initialize";
+import { parsePaymentOrder, PAYMENT_REVIEW_MESSAGE } from "@/lib/payments/contract";
 
-export type InitializePaymentState = {
-  error?: string;
-} | null;
+export type InitializePaymentState = { error?: string } | null;
 
 export async function startPayment(
   _previousState: InitializePaymentState,
   formData: FormData,
 ): Promise<InitializePaymentState> {
-  const orderId = String(
-    formData.get("orderId") ?? "",
-  );
-
-  const idempotencyKey = String(
-    formData.get("idempotencyKey") ?? "",
-  );
-
-  if (!orderId) {
-    return {
-      error: "Order is required.",
-    };
-  }
-
-  if (!idempotencyKey) {
-    return {
-      error: "Payment request is invalid.",
-    };
-  }
-
   let payment;
-
   try {
-    payment = await initializePayment(
-      orderId,
-      "monnify",
-      idempotencyKey,
-    );
+    payment = await initializePayment(parsePaymentOrder(formData));
   } catch (error) {
-    return {
-      error:
-        error instanceof Error
-          ? error.message
-          : "Unable to start payment.",
-    };
+    const messages = [
+      "Invalid payment request.", "Payment checkout is not enabled.",
+      "Sign in with a verified email to pay.", "Order is not available for payment.",
+      PAYMENT_REVIEW_MESSAGE,
+    ];
+    return {error: error instanceof Error && messages.includes(error.message)
+      ? error.message : "Unable to start payment."};
   }
-
-  if (!payment.checkoutUrl) {
-    return {
-      error: "Payment checkout is unavailable.",
-    };
-  }
-
   redirect(payment.checkoutUrl);
 }

@@ -187,7 +187,7 @@ BEGIN
 
   INSERT INTO public.order_items(order_id,product_id,product_name,unit_price,quantity,subtotal,product_snapshot)
   VALUES(v_id,v_product.id,v_product.name,v_product.price,p_quantity,v_total,
-    jsonb_build_object('product_id',v_product.id,'game_id',v_product.game_id,
+    jsonb_build_object('order_contract','v1','product_id',v_product.id,'game_id',v_product.game_id,
       'game_name',v_product.game_name,'name',v_product.name,'price',v_product.price,
       'currency',v_product.currency,'fulfillment_config',v_product.fulfillment_config));
 

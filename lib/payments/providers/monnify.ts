@@ -1,6 +1,7 @@
 import "server-only";
 
 import crypto from "node:crypto";
+import { validateMonnifyInitialization, monnifyEnvironment, providerAmount } from "@/lib/payments/contract";
 
 import type { PaymentProvider } from "@/lib/payments/provider";
 import type {
@@ -37,7 +38,8 @@ type MonnifyTransaction = {
   paymentStatus?: string;
 };
 
-function requireConfig() {
+export function requireMonnifyConfig() {
+  const environment = monnifyEnvironment(BASE_URL);
   if (!API_KEY || !SECRET_KEY || !CONTRACT_CODE) {
     throw new Error("Monnify is not configured.");
   }
@@ -45,10 +47,17 @@ function requireConfig() {
   if (!APP_URL) {
     throw new Error("APP_URL is not configured.");
   }
+  const url = new URL(APP_URL);
+  if (url.username || url.password || url.search || url.hash ||
+      (url.protocol !== "https:" && !(environment === "sandbox" &&
+        url.protocol === "http:" && ["localhost","127.0.0.1"].includes(url.hostname)))) {
+    throw new Error("APP_URL is invalid.");
+  }
+  return environment;
 }
 
 async function getAccessToken() {
-  requireConfig();
+  requireMonnifyConfig();
 
   const credentials = Buffer.from(
     `${API_KEY}:${SECRET_KEY}`,
@@ -62,6 +71,8 @@ async function getAccessToken() {
         Authorization: `Basic ${credentials}`,
       },
       cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
     },
   );
 
@@ -99,6 +110,8 @@ async function monnifyFetch<T>(
         ...(init.headers ?? {}),
       },
       cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
     },
   );
 
@@ -147,21 +160,8 @@ function normalizeStatus(
   }
 }
 
-function createPaymentReference(
-  orderNumber: string,
-  idempotencyKey: string,
-) {
-  const suffix = idempotencyKey
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(-20);
-
-  return `CT-${orderNumber}-${suffix}`;
-}
-
 function isSandbox() {
-  return BASE_URL.includes(
-    "sandbox.monnify.com",
-  );
+  return BASE_URL === "https://sandbox.monnify.com";
 }
 
 function verifyWebhookSignature(
@@ -212,11 +212,9 @@ export const monnifyProvider: PaymentProvider = {
       );
     }
 
-    const paymentReference =
-      createPaymentReference(
-        request.orderNumber,
-        request.idempotencyKey,
-      );
+    const environment = requireMonnifyConfig();
+    if (environment !== "sandbox") throw new Error("Live initialization is disabled.");
+    const paymentReference = request.merchantReference;
 
     const transaction =
       await monnifyFetch<MonnifyTransaction>(
@@ -224,7 +222,7 @@ export const monnifyProvider: PaymentProvider = {
         {
           method: "POST",
           body: JSON.stringify({
-            amount: request.amount,
+            amount: providerAmount(request.amount),
             customerEmail:
               request.customerEmail,
             paymentReference,
@@ -249,23 +247,9 @@ export const monnifyProvider: PaymentProvider = {
         },
       );
 
-    if (
-      !transaction.transactionReference ||
-      !transaction.checkoutUrl
-    ) {
-      throw new Error(
-        "Monnify returned an invalid initialization response.",
-      );
-    }
-
-    return {
-      providerReference:
-        transaction.transactionReference,
-      checkoutUrl:
-        transaction.checkoutUrl,
-      status: "pending",
-      rawResponse: transaction,
-    };
+    // Initialization is not evidence of payment. Accept only the exact
+    // merchant reference and the provider's corresponding hosted checkout.
+    return validateMonnifyInitialization(transaction, paymentReference, environment);
   },
 
   async verify(

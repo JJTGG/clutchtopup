@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 
 import {
   startPayment,
@@ -18,22 +18,12 @@ export default function PayButton({
       null,
     );
 
-  const [idempotencyKey] = useState(() =>
-    crypto.randomUUID(),
-  );
-
   return (
     <form action={formAction}>
       <input
         type="hidden"
         name="orderId"
         value={orderId}
-      />
-
-      <input
-        type="hidden"
-        name="idempotencyKey"
-        value={idempotencyKey}
       />
 
       <button

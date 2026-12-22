@@ -187,6 +187,8 @@ export default async function OrderPage({
     order.status === "completed";
 
   const canPay =
+    process.env.CTU_PAYMENT_INITIALIZATION_ENABLED === "true" &&
+    order.status === "pending" &&
     !paymentConfirmed &&
     (paymentStatus === null ||
       paymentStatus === "pending");
@@ -412,8 +414,7 @@ export default async function OrderPage({
                 </strong>
 
                 <span>
-                  You can retry payment from this
-                  order while it remains available.
+                  Please contact support before attempting another payment.
                 </span>
               </div>
             )}
