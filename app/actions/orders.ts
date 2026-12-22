@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { createOrder } from "@/lib/orders/create";
+import { parseOrderForm } from "@/lib/orders/input";
 
 export type SubmitOrderState = {
   error?: string;
@@ -13,6 +14,13 @@ export async function submitOrder(
   _previousState: SubmitOrderState,
   formData: FormData,
 ): Promise<SubmitOrderState> {
+  let input;
+  try {
+    input = parseOrderForm(formData);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invalid checkout form." };
+  }
+
   const supabase = await createClient();
 
   const {
@@ -31,39 +39,9 @@ export async function submitOrder(
     }
   }
 
-  const productId = String(
-    formData.get("productId") ?? "",
-  );
-
-  const quantity = Number(
-    formData.get("quantity") ?? 1,
-  );
-
-  const idempotencyKey = String(
-    formData.get("idempotencyKey") ?? "",
-  );
-
-  const fulfillmentData: Record<string, unknown> = {};
-
-  for (const [key, value] of formData.entries()) {
-    if (
-      key !== "productId" &&
-      key !== "quantity" &&
-      key !== "idempotencyKey"
-    ) {
-      fulfillmentData[key] = String(value);
-    }
-  }
-
   let result;
-
   try {
-    result = await createOrder({
-      productId,
-      quantity,
-      fulfillmentData,
-      idempotencyKey,
-    });
+    result = await createOrder(input);
   } catch (error) {
     return {
       error:

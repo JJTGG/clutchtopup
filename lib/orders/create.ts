@@ -1,117 +1,45 @@
 import { createClient } from "@/lib/supabase/server";
+import { validateOrderInput } from "@/lib/orders/input";
+import type { CreateOrderInput, CreateOrderResult } from "@/lib/orders/types";
 
-import {
-  parseFulfillmentConfig,
-} from "@/lib/fulfillment/config";
-
-import {
-  validateFulfillmentData,
-} from "@/lib/fulfillment/validate";
-
-import type {
-  CreateOrderInput,
-  CreateOrderResult,
-} from "@/lib/orders/types";
-
-export async function createOrder(
-  input: CreateOrderInput,
-): Promise<CreateOrderResult> {
+export async function createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
+  validateOrderInput(input);
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The versioned RPC is authoritative for validation, price, availability,
+  // ownership and replay. Missing migration => fail closed, never use legacy RPC.
+  const { data, error } = await supabase.rpc("create_order_v1", {
+    p_product_id: input.productId,
+    p_quantity: input.quantity,
+    p_fulfillment_data: input.fulfillmentData,
+    p_idempotency_key: input.idempotencyKey,
+  });
 
-  if (!user) {
-    throw new Error("Authentication required.");
+  if (error || !Array.isArray(data) || data.length !== 1) {
+    const publicErrors: Record<string, string> = {
+      CT001: "Invalid checkout information.",
+      CT002: "Product fulfillment is currently unavailable.",
+      CT003: "This checkout was already used for different details. Start a new checkout.",
+      CT004: "Authentication required.",
+    };
+    throw new Error(error && Object.hasOwn(publicErrors, error.code)
+      ? publicErrors[error.code]
+      : "Unable to create order. Please try again.");
   }
 
-  if (!input.productId) {
-    throw new Error("Product is required.");
+  const row = data[0];
+  if (!row || typeof row !== "object" || typeof row.order_id !== "string" || typeof row.order_number !== "string" ||
+      row.order_number.length !== 15 || !/^CT-[A-F0-9]{12}$/.test(row.order_number) ||
+      !["pending", "paid", "processing", "completed", "cancelled", "failed"].includes(row.order_status) ||
+      typeof row.total !== "string" || !/^[0-9]+\.[0-9]{2}$/.test(row.total) ||
+      typeof row.currency !== "string") {
+    throw new Error("Unable to create order. Please try again.");
   }
-
-  if (
-    !Number.isInteger(input.quantity) ||
-    input.quantity < 1
-  ) {
-    throw new Error("Invalid quantity.");
-  }
-
-  if (!input.idempotencyKey) {
-    throw new Error(
-      "Idempotency key is required.",
-    );
-  }
-
-  const { data: product, error: productError } =
-    await supabase
-      .from("products")
-      .select(`
-        id,
-        is_active,
-        fulfillment_config,
-        games!inner (
-          is_active
-        )
-      `)
-      .eq("id", input.productId)
-      .eq("is_active", true)
-      .eq("games.is_active", true)
-      .single();
-
-  if (productError || !product) {
-    throw new Error("Product is unavailable.");
-  }
-
-  const { data: mapping, error: mappingError } =
-    await supabase
-      .from("product_provider_mappings")
-      .select("id")
-      .eq("product_id", input.productId)
-      .eq("available", true)
-      .limit(1)
-      .maybeSingle();
-
-  if (mappingError || !mapping) {
-    throw new Error(
-      "Product fulfillment is currently unavailable.",
-    );
-  }
-
-  const config = parseFulfillmentConfig(
-    product.fulfillment_config,
-  );
-
-  validateFulfillmentData(
-    config,
-    input.fulfillmentData,
-  );
-
-  const { data, error } =
-    await supabase.rpc(
-      "create_order_atomic",
-      {
-        p_product_id: input.productId,
-        p_quantity: input.quantity,
-        p_fulfillment_data:
-          input.fulfillmentData,
-        p_idempotency_key:
-          input.idempotencyKey,
-      },
-    );
-
-  if (error || !data?.[0]) {
-    throw new Error(
-      error?.message ??
-        "Unable to create order.",
-    );
-  }
-
   return {
-    orderId: data[0].order_id,
-    orderNumber: data[0].order_number,
-    status: data[0].order_status,
-    total: Number(data[0].total),
-    currency: data[0].currency,
+    orderId: row.order_id,
+    orderNumber: row.order_number,
+    status: row.order_status,
+    total: row.total,
+    currency: row.currency,
   };
 }

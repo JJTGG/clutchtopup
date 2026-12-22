@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useActionState } from "react";
 
 import { submitOrder } from "@/app/actions/orders";
+import { MAX_ORDER_QUANTITY } from "@/lib/orders/input";
 import type { FulfillmentConfig } from "@/lib/fulfillment/config";
 
 export function CheckoutForm({
@@ -136,12 +137,13 @@ export function CheckoutForm({
             name="quantity"
             type="number"
             min="1"
+            max={MAX_ORDER_QUANTITY}
             step="1"
             value={quantity}
             onChange={(event) => {
               const next = Number(event.target.value);
 
-              if (Number.isInteger(next) && next >= 1) {
+              if (Number.isInteger(next) && next >= 1 && next <= MAX_ORDER_QUANTITY) {
                 setQuantity(next);
               }
             }}

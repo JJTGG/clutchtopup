@@ -5,10 +5,13 @@ export type CreateOrderInput = {
   idempotencyKey: string;
 };
 
+export type OrderStatus = "pending" | "paid" | "processing" | "completed" | "cancelled" | "failed";
+
 export type CreateOrderResult = {
   orderId: string;
   orderNumber: string;
-  status: "pending";
-  total: number;
+  status: OrderStatus;
+  // PostgreSQL numeric stays decimal text; never round money through JS Number.
+  total: string;
   currency: string;
 };
