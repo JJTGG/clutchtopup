@@ -8,7 +8,7 @@ export function toKobo(value:unknown):number {
   if(typeof value!=="string" || value.trim()!==value || !/^(0|[1-9][0-9]{0,11})\.[0-9]{2}$/.test(value))
     throw new Error("Invalid NGN amount.");
   const cents=BigInt(value.replace(".",""));
-  if(cents<=0n || cents>BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Invalid NGN amount.");
+  if(cents<=BigInt(0) || cents>BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Invalid NGN amount.");
   return Number(cents);
 }
 function fromKobo(value:unknown):string {
