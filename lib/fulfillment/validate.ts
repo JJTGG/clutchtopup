@@ -5,35 +5,34 @@ export function validateFulfillmentData(
   data: Record<string, unknown>,
 ) {
   for (const field of config.fields) {
-    const value = data[field.key];
+    const value = Object.hasOwn(data, field.key) ? data[field.key] : undefined;
 
-    if (
-      field.required &&
-      (value === undefined ||
-        value === null ||
-        String(value).trim() === "")
-    ) {
-      throw new Error(`${field.label} is required.`);
+    if (value === undefined || value === null ||
+        (typeof value === "string" && value.trim() === "")) {
+      if (field.required) {
+        throw new Error(`${field.label} is required.`);
+      }
+      continue;
     }
 
-    if (
-      value !== undefined &&
-      value !== null &&
-      field.type === "number" &&
-      !Number.isFinite(Number(value))
-    ) {
+    if (typeof value !== "string") {
+      throw new Error(`${field.label} must be text.`);
+    }
+
+    if (field.type === "number" &&
+        (value !== value.trim() || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ||
+         !Number.isFinite(Number(value)))) {
       throw new Error(`${field.label} must be a valid number.`);
+    }
+
+    if (field.type === "select" && !field.options?.includes(value)) {
+      throw new Error(`${field.label} must be an available option.`);
     }
   }
 
   if (config.regionRequired) {
-    const region = data.region;
-
-    if (
-      region === undefined ||
-      region === null ||
-      String(region).trim() === ""
-    ) {
+    const region = Object.hasOwn(data, "region") ? data.region : undefined;
+    if (typeof region !== "string" || region.trim() === "") {
       throw new Error("Region is required.");
     }
   }

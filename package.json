@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test": "node --test tests/*.test.mjs",
+    "check": "pnpm run typecheck && pnpm test"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -19,5 +22,10 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "typescript": "^5.9.0"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "24.x",
+    "pnpm": "11.25.0"
   }
 }

@@ -8,3 +8,6 @@ dist
 .env.*.local
 .DS_Store
 .vercel
+*.tsbuildinfo
+.env.*
+!.env.example
