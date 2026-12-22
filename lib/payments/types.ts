@@ -24,16 +24,14 @@ export type PaymentInitialization = {
 
 export type PaymentVerification = {
   providerReference: string;
-  status: PaymentStatus;
-  amount: number;
+  merchantReference: string;
+  providerStatus: string;
+  amount: string;
   currency: string;
-  rawResponse?: unknown;
 };
 
 export type PaymentWebhook = {
   providerReference: string;
-  status: PaymentStatus;
-  amount?: number;
-  currency?: string;
-  rawPayload: unknown;
+  merchantReference: string;
+  digest: string;
 };

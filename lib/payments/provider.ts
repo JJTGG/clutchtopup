@@ -16,9 +16,5 @@ export interface PaymentProvider {
     providerReference: string,
   ): Promise<PaymentVerification>;
 
-  parseWebhook(
-    payload: unknown,
-    signature?: string,
-    rawBody?: string,
-  ): Promise<PaymentWebhook>;
+  parseWebhook(rawBody: Uint8Array, signature: string | null): PaymentWebhook | null;
 }

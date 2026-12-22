@@ -1,6 +1,6 @@
 import "server-only";
 
-import crypto from "node:crypto";
+import { parseCollectionWebhook, parseProviderJson, parseVerification } from "@/lib/payments/verification-contract";
 import { validateMonnifyInitialization, monnifyEnvironment, providerAmount } from "@/lib/payments/contract";
 
 import type { PaymentProvider } from "@/lib/payments/provider";
@@ -83,8 +83,8 @@ async function getAccessToken() {
 
   if (
     !response.ok ||
-    !result.requestSuccessful ||
-    !result.responseBody?.accessToken
+    result?.requestSuccessful !== true ||
+    typeof result.responseBody?.accessToken !== "string" || !result.responseBody.accessToken
   ) {
     throw new Error(
       "Unable to authenticate with Monnify.",
@@ -97,6 +97,7 @@ async function getAccessToken() {
 async function monnifyFetch<T>(
   path: string,
   init: RequestInit,
+  preserveAmount = false,
 ) {
   const token = await getAccessToken();
 
@@ -115,89 +116,18 @@ async function monnifyFetch<T>(
     },
   );
 
-  const result =
-    (await response.json()) as MonnifyResponse<T>;
+  const result = (preserveAmount ? parseProviderJson(await response.text()) : await response.json()) as MonnifyResponse<T>;
 
   if (
     !response.ok ||
-    !result.requestSuccessful
+    result?.requestSuccessful !== true
   ) {
     throw new Error(
-      result.responseMessage ??
-        "Monnify request failed.",
+      "Monnify request failed.",
     );
   }
 
   return result.responseBody as T;
-}
-
-function normalizeStatus(
-  status: string | undefined,
-): PaymentInitialization["status"] {
-  switch (status) {
-    case "PAID":
-      return "confirmed";
-
-    case "FAILED":
-    case "REJECTED":
-      return "failed";
-
-    case "PENDING":
-      return "pending";
-
-    case "OVERPAID":
-    case "PARTIALLY_PAID":
-      return "pending";
-
-    case "REVERSED":
-      return "reversed";
-
-    case "EXPIRED":
-      return "abandoned";
-
-    default:
-      return "pending";
-  }
-}
-
-function isSandbox() {
-  return BASE_URL === "https://sandbox.monnify.com";
-}
-
-function verifyWebhookSignature(
-  rawBody: string,
-  signature: string,
-): boolean {
-  if (!SECRET_KEY) {
-    return false;
-  }
-
-  const expected = crypto
-    .createHmac("sha512", SECRET_KEY)
-    .update(rawBody)
-    .digest("hex");
-
-  const receivedBuffer = Buffer.from(
-    signature.trim(),
-    "utf8",
-  );
-
-  const expectedBuffer = Buffer.from(
-    expected,
-    "utf8",
-  );
-
-  if (
-    receivedBuffer.length !==
-    expectedBuffer.length
-  ) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(
-    receivedBuffer,
-    expectedBuffer,
-  );
 }
 
 export const monnifyProvider: PaymentProvider = {
@@ -252,158 +182,16 @@ export const monnifyProvider: PaymentProvider = {
     return validateMonnifyInitialization(transaction, paymentReference, environment);
   },
 
-  async verify(
-    providerReference: string,
-  ): Promise<PaymentVerification> {
-    const transaction =
-      await monnifyFetch<MonnifyTransaction>(
-        `/api/v2/merchant/transactions/query?transactionReference=${encodeURIComponent(
-          providerReference,
-        )}`,
-        {
-          method: "GET",
-        },
-      );
-
-    return {
-      providerReference:
-        transaction.transactionReference,
-      status: normalizeStatus(
-        transaction.paymentStatus,
-      ),
-      amount: Number(
-        transaction.amountPaid ?? 0,
-      ),
-      currency:
-        transaction.currencyCode ?? "NGN",
-      rawResponse: transaction,
-    };
+  async verify(providerReference: string): Promise<PaymentVerification> {
+    if (requireMonnifyConfig() !== "sandbox") throw new Error("Live verification is disabled.");
+    const transaction = await monnifyFetch<unknown>(
+      `/api/v2/merchant/transactions/query?transactionReference=${encodeURIComponent(providerReference)}`,
+      {method:"GET"}, true,
+    );
+    return parseVerification(transaction);
   },
 
-  async parseWebhook(
-    payload: unknown,
-    signature?: string,
-    rawBody?: string,
-  ): Promise<PaymentWebhook> {
-    if (
-      typeof rawBody !== "string"
-    ) {
-      throw new Error(
-        "Raw webhook body is required.",
-      );
-    }
-
-    /*
-     * Monnify does not include the signature
-     * on sandbox webhook notifications.
-     *
-     * Production must always provide and pass
-     * HMAC-SHA512 verification.
-     */
-    if (!signature) {
-      if (!isSandbox()) {
-        throw new Error(
-          "Invalid Monnify webhook signature.",
-        );
-      }
-    } else if (
-      !verifyWebhookSignature(
-        rawBody,
-        signature,
-      )
-    ) {
-      throw new Error(
-        "Invalid Monnify webhook signature.",
-      );
-    }
-
-    if (
-      !payload ||
-      typeof payload !== "object"
-    ) {
-      throw new Error(
-        "Invalid Monnify webhook payload.",
-      );
-    }
-
-    const data =
-      payload as Record<
-        string,
-        unknown
-      >;
-
-    if (
-      data.eventType !==
-      "SUCCESSFUL_TRANSACTION"
-    ) {
-      throw new Error(
-        "Unsupported Monnify webhook event.",
-      );
-    }
-
-    const event =
-      data.eventData;
-
-    if (
-      !event ||
-      typeof event !== "object"
-    ) {
-      throw new Error(
-        "Invalid Monnify webhook payload.",
-      );
-    }
-
-    const eventData =
-      event as Record<
-        string,
-        unknown
-      >;
-
-    if (
-      typeof eventData.transactionReference !==
-      "string" ||
-      eventData.transactionReference.length ===
-        0
-    ) {
-      throw new Error(
-        "Invalid Monnify transaction reference.",
-      );
-    }
-
-    const status =
-      normalizeStatus(
-        typeof eventData.paymentStatus ===
-          "string"
-          ? eventData.paymentStatus
-          : undefined,
-      );
-
-    const amountPaid =
-      Number(
-        eventData.amountPaid ??
-          0,
-      );
-
-    if (
-      !Number.isFinite(amountPaid) ||
-      amountPaid <= 0
-    ) {
-      throw new Error(
-        "Invalid Monnify payment amount.",
-      );
-    }
-
-    return {
-      providerReference:
-        eventData.transactionReference,
-      status,
-      amount: amountPaid,
-      currency:
-        typeof eventData.currency ===
-        "string"
-          ? eventData.currency
-          : undefined,
-      rawPayload: payload,
-    };
+  parseWebhook(rawBody: Uint8Array, signature: string | null): PaymentWebhook | null {
+    return parseCollectionWebhook(rawBody,signature,SECRET_KEY ?? "");
   },
 };
