@@ -99,7 +99,7 @@ BEGIN
        AND v.merchant_reference=p.metadata->>'merchant_reference'
        AND v.provider_status='PAID' AND v.amount_text::numeric=o.total AND v.currency=o.currency)
      OR EXISTS(SELECT 1 FROM public.payment_verification_observations_v1 v WHERE v.payment_id=p.id AND v.disposition='review')
-     OR EXISTS(SELECT 1 FROM public.payment_verification_inbox_v1 e WHERE e.merchant_reference=p.metadata->>'merchant_reference' AND e.state='review')
+     OR EXISTS(SELECT 1 FROM public.payment_verification_inbox_v1 e WHERE e.merchant_reference=p.metadata->>'merchant_reference' AND e.state IN ('pending','review'))
      OR EXISTS(SELECT 1 FROM public.refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','completed'))
      OR EXISTS(SELECT 1 FROM public.transactions t WHERE t.order_id=o.id AND
        (t.type<>'payment' OR t.reference<>'payment:'||p.id::text||':confirmed')) THEN
@@ -189,6 +189,12 @@ BEGIN
   SELECT x.* INTO o FROM public.orders x WHERE x.id=oid FOR UPDATE;
   SELECT x.* INTO d FROM public.fulfillment_dispatch_v1 x WHERE x.id=p_dispatch_id AND x.order_id=oid FOR UPDATE;
   SELECT x.* INTO p FROM public.payments x WHERE x.id=d.payment_id FOR UPDATE;
+  -- A pending verification is retryable: do not finalize delivery or turn a
+  -- transient review into an irreversible supplier exception.
+  IF EXISTS(SELECT 1 FROM public.payment_verification_inbox_v1 e
+      WHERE e.merchant_reference=p.metadata->>'merchant_reference' AND e.state='pending') THEN
+    RAISE EXCEPTION 'Payment verification pending.';
+  END IF;
   IF d.state='review' THEN why:='unresolved_review';
   ELSIF p_external<>d.external_reference OR p_product<>d.provider_product OR p_quantity<>d.quantity
       OR p_cost::numeric<>d.cost OR p_currency<>d.currency OR p_delivered>p_quantity

@@ -228,3 +228,68 @@ expect(query(f"select status::text from public.orders where id='{oid}';"), "comp
 expect(query(f"select count(*) from public.fulfillment_dispatch_v1 where order_id='{oid}';"), "1")
 expect(query(f"select count(*) from public.transactions where order_id='{oid}';"), "1")
 print("PASS concurrent delivery verification preserves single dispatch and credit", flush=True)
+
+# A mismatched provider response must use the event's canonical merchant,
+# not the returned merchant (which could belong to an unrelated order).
+review_oid = query(order("review-race"))
+review_pid, _, review_merchant = query(payment(review_oid)).split("|")
+review_event = enqueue("MNFY-review-race", review_merchant, "review-race")
+correct_event = enqueue("MNFY-review-race", review_merchant, "review-correct")
+first, second = race(confirm(review_event, "MNFY-wrong", merchant),
+                     confirm(correct_event, "MNFY-review-race", review_merchant))
+expect(first, "review|provider_identity_mismatch")
+expect(second, "review|unresolved_prior_review")
+expect(query(f"select payment_id::text from public.payment_verification_observations_v1 where inbox_id='{review_event}';"), review_pid)
+expect(query(f"select count(*) from public.transactions where order_id='{review_oid}';"), "0")
+print("PASS mismatched provider review serializes with exact confirmation and binds canonical payment", flush=True)
+
+# A new inbox insertion must acquire the same order lock before a claim.
+hold = paid("pending-hold")
+hm = query(f"select metadata->>'merchant_reference' from public.payments where order_id='{hold}';")
+digest = hashlib.sha256(b"pending-hold-new").hexdigest()
+enqueue_sql = service(f"select event_id from public.enqueue_payment_verification_v1('reconciliation','{digest}','MNFY-pending-hold','{hm}');")
+query(f"update public.supplier_capacity_v1 set remaining=100,valid_until=clock_timestamp()+interval '4 minutes' where provider_id='{PROVIDER}';")
+pending_id, _ = race(enqueue_sql, dispatch(hold), error="Verified payment required.")
+expect(query(f"select count(*) from public.fulfillment_dispatch_v1 where order_id='{hold}';"), "0")
+expect(query(f"select remaining::text from public.supplier_capacity_v1 where provider_id='{PROVIDER}';"), "100.00")
+expect(query(f"select payment_state from private.order_state_v1('{hold}');"), "review")
+expect(query(confirm(pending_id, "MNFY-pending-hold", hm)), "confirmed|already_confirmed")
+expect(query(f"select payment_state from private.order_state_v1('{hold}');"), "confirmed")
+print("PASS pending verification blocks concurrent dispatch without spending; benign verification clears hold", flush=True)
+
+# If a claim wins first, it is durable; later verification cannot undo or
+# replenish it. No provider invocation follows from this synthetic claim.
+late_digest = hashlib.sha256(b"late-review").hexdigest()
+late_enqueue = service(f"select event_id from public.enqueue_payment_verification_v1('reconciliation','{late_digest}','MNFY-pending-hold','{hm}');")
+hold_dispatch, late_event = race(dispatch(hold), late_enqueue)
+expect(query(f"select remaining::text from public.supplier_capacity_v1 where provider_id='{PROVIDER}';"), "92.00")
+late_external = query(f"select external_reference from public.fulfillment_dispatch_v1 where id='{hold_dispatch}';")
+late_observe = service(f"select dispatch_state,reason from public.observe_fulfillment_v1('{hold_dispatch}',"
+                       f"'lookup','race-late','{late_external}','race-product',2,2,'8.00','NGN','completed','{{}}',null);")
+# Force actual concurrent review and observation, not just sequential rejection.
+first, second = race(confirm(late_event, "MNFY-mismatched", hm), late_observe)
+expect(first, "review|provider_identity_mismatch")
+expect(second, "review|payment_or_order_changed")
+expect(query(f"select status::text from public.orders where id='{hold}';"), "processing")
+expect(query(f"select count(*) from public.transactions where order_id='{hold}';"), "1")
+expect(query(f"select remaining::text from public.supplier_capacity_v1 where provider_id='{PROVIDER}';"), "92.00")
+print("PASS claim-first ordering holds later conflicting review; no delivery or capacity release", flush=True)
+
+# Inspect a paid order with a pending event before any review is recorded.
+pending_delivery = paid("pending-delivery")
+pending_dispatch = query(dispatch(pending_delivery))
+pm = query(f"select metadata->>'merchant_reference' from public.payments where order_id='{pending_delivery}';")
+pe = enqueue("MNFY-pending-delivery", pm, "pending-delivery-new")
+px = query(f"select external_reference from public.fulfillment_dispatch_v1 where id='{pending_dispatch}';")
+ob = service(f"select dispatch_state from public.observe_fulfillment_v1('{pending_dispatch}',"
+             f"'lookup','pending-supplier','{px}','race-product',2,2,'8.00','NGN','completed','{{}}',null);")
+try:
+    query(ob)
+except RuntimeError as exc:
+    assert "Payment verification pending." in str(exc), str(exc)
+else:
+    raise AssertionError("Pending payment verification permitted delivery")
+expect(query(f"select state from public.fulfillment_dispatch_v1 where id='{pending_dispatch}';"), "claimed")
+expect(query(confirm(pe, "MNFY-pending-delivery", pm)), "confirmed|already_confirmed")
+expect(query(ob), "completed")
+print("PASS pending verification defers supplier completion without irreversible review", flush=True)

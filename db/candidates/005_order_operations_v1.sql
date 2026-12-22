@@ -49,6 +49,7 @@ BEGIN
        AND NOT EXISTS(SELECT 1 FROM public.transactions t WHERE t.order_id=o.id AND
           (t.type<>'payment' OR t.reference<>'payment:'||p.id::text||':confirmed')) THEN
       IF p.status='confirmed' AND o.status IN ('paid','processing','completed') AND p.provider_reference IS NOT NULL
+         AND NOT EXISTS(SELECT 1 FROM public.payment_verification_inbox_v1 v WHERE v.merchant_reference=p.metadata->>'merchant_reference' AND v.state='pending')
          AND EXISTS(SELECT 1 FROM public.transactions t WHERE t.payment_id=p.id AND t.order_id=o.id AND t.type='payment'
            AND t.status='confirmed' AND t.amount=o.total AND t.currency=o.currency AND t.reference='payment:'||p.id::text||':confirmed'
            AND t.metadata->>'provider_reference'=p.provider_reference)

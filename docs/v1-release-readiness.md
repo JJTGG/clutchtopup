@@ -94,10 +94,14 @@ dispatch, and repeated delivery verification. All balances and identities are
 synthetic. The workflow definition and Python harness receive static checks;
 native results must be verified from the completed job logs.
 
-Known open concurrency concern: identity-mismatch reconciliation can record an
-unlinked review without taking the corresponding order lock. A review and a
-supplier claim may race even though sequential review cases are denied.
-Investigate ordering and the claim-to-external-call boundary before enabling
-any supplier: database tests cannot prove external call atomicity. The native
-gate does not yet establish recovered Supabase policy parity or live provider
-correctness.
+Payment review hardening candidate: verification enqueue and reconciliation
+resolve the durable merchant identity and serialize with order/payment locks
+before touching the inbox. Known pending verification prevents new dispatch
+and temporarily defers supplier completion; identity mismatch binds the
+expected payment, not the response merchant. Native contention regressions
+cover review-first and claim-first orderings and require CI evidence.
+The claim-to-external-call boundary remains open: an already committed claim
+cannot atomically prevent a later exception from arriving during a network
+request. No live supplier adapter is enabled, no capacity is automatically
+released, and provider sandbox verification and recovered Supabase parity
+remain outstanding.

@@ -50,7 +50,7 @@ CREATE FUNCTION public.enqueue_payment_verification_v1(p_source text,p_digest te
 RETURNS TABLE(event_id uuid,event_state text)
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=''
 AS $$
-DECLARE v_event record;
+DECLARE v_event record; v_order_id uuid; v_payment_id uuid;
 BEGIN
   IF p_source IS NULL OR p_source NOT IN ('webhook','reconciliation')
      OR p_digest IS NULL OR p_digest !~ '^[a-f0-9]{64}$'
@@ -59,6 +59,20 @@ BEGIN
      OR p_merchant_reference IS NULL OR length(p_merchant_reference) NOT BETWEEN 1 AND 128
      OR p_merchant_reference !~ '^[A-Za-z0-9_.|-]+$' THEN
     RAISE EXCEPTION 'Invalid verification event.';
+  END IF;
+  -- A known merchant's verification inbox must serialize with payment and dispatch.
+  IF p_merchant_reference ~ '^CTP-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' THEN
+    SELECT p.id,p.order_id INTO v_payment_id,v_order_id FROM public.payments p
+      WHERE p.id=substring(p_merchant_reference from 5)::uuid AND p.provider='monnify'
+        AND p.metadata->>'initialization_contract'='v1' AND p.metadata->>'merchant_reference'=p_merchant_reference;
+    IF FOUND THEN
+      PERFORM 1 FROM public.orders o WHERE o.id=v_order_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Verification order unavailable.'; END IF;
+      PERFORM 1 FROM public.payments p WHERE p.id=v_payment_id AND p.order_id=v_order_id
+        AND p.provider='monnify' AND p.metadata->>'initialization_contract'='v1'
+        AND p.metadata->>'merchant_reference'=p_merchant_reference FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Verification payment changed.'; END IF;
+    END IF;
   END IF;
   INSERT INTO public.payment_verification_inbox_v1(source,dedupe_key,transaction_reference,merchant_reference)
     VALUES(p_source,p_digest,p_transaction_reference,p_merchant_reference)
@@ -83,6 +97,8 @@ DECLARE
   v_order record;
   v_payment_id uuid;
   v_order_id uuid;
+  v_expected_merchant text;
+  v_expected_reference text;
   v_reason text;
   v_state text := 'review';
   v_amount numeric;
@@ -97,8 +113,31 @@ BEGIN
     RAISE EXCEPTION 'Invalid verification observation.';
   END IF;
   v_amount:=p_amount::numeric;
-  SELECT e.* INTO v_event FROM public.payment_verification_inbox_v1 e WHERE e.id=p_event_id FOR UPDATE;
+  -- Resolve from the durable inbox identity, never from a possibly mismatched provider response.
+  SELECT e.merchant_reference,e.transaction_reference INTO v_expected_merchant,v_expected_reference
+    FROM public.payment_verification_inbox_v1 e WHERE e.id=p_event_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Verification event unavailable.'; END IF;
+  IF v_expected_merchant ~ '^CTP-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' THEN
+    SELECT p.id,p.order_id INTO v_payment_id,v_order_id FROM public.payments p
+      WHERE p.id=substring(v_expected_merchant from 5)::uuid AND p.provider='monnify'
+        AND p.metadata->>'initialization_contract'='v1' AND p.metadata->>'merchant_reference'=v_expected_merchant;
+    IF FOUND THEN
+      SELECT o.* INTO v_order FROM public.orders o WHERE o.id=v_order_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Verification order unavailable.'; END IF;
+      SELECT p.* INTO v_payment FROM public.payments p WHERE p.id=v_payment_id AND p.order_id=v_order_id FOR UPDATE;
+      IF NOT FOUND OR v_payment.provider<>'monnify'
+         OR v_payment.metadata->>'initialization_contract' IS DISTINCT FROM 'v1'
+         OR v_payment.metadata->>'merchant_reference' IS DISTINCT FROM v_expected_merchant THEN
+        RAISE EXCEPTION 'Verification payment changed.';
+      END IF;
+    END IF;
+  END IF;
+  -- Consistent lock order: order, payment, inbox. Re-read the event after waiting.
+  SELECT e.* INTO v_event FROM public.payment_verification_inbox_v1 e WHERE e.id=p_event_id FOR UPDATE;
+  IF NOT FOUND OR v_event.merchant_reference IS DISTINCT FROM v_expected_merchant
+     OR v_event.transaction_reference IS DISTINCT FROM v_expected_reference THEN
+    RAISE EXCEPTION 'Verification event changed.';
+  END IF;
   IF v_event.state<>'pending' THEN
     RETURN QUERY SELECT v_event.state,'already_recorded'::text;
     RETURN;
@@ -109,21 +148,10 @@ BEGIN
   ELSIF p_merchant_reference !~ '^CTP-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' THEN
     v_reason:='unmatched_merchant_reference';
   ELSE
-    SELECT p.id,p.order_id INTO v_payment_id,v_order_id FROM public.payments p
-      WHERE p.id=substring(p_merchant_reference from 5)::uuid AND p.provider='monnify'
-        AND p.metadata->>'initialization_contract'='v1'
-        AND p.metadata->>'merchant_reference'=p_merchant_reference;
-    IF NOT FOUND THEN
+    IF v_payment_id IS NULL THEN
       v_reason:='unmatched_payment';
     ELSE
-      -- Match the order-before-payment lock order used by initialization.
-      SELECT o.* INTO v_order FROM public.orders o WHERE o.id=v_order_id FOR UPDATE;
-      SELECT p.* INTO v_payment FROM public.payments p WHERE p.id=v_payment_id AND p.order_id=v_order_id FOR UPDATE;
-      IF NOT FOUND OR v_order.id IS NULL OR v_payment.provider<>'monnify'
-         OR v_payment.metadata->>'initialization_contract' IS DISTINCT FROM 'v1'
-         OR v_payment.metadata->>'merchant_reference' IS DISTINCT FROM p_merchant_reference THEN
-        v_reason:='payment_identity_changed';
-      ELSIF v_payment.provider_reference IS NOT NULL AND v_payment.provider_reference<>p_transaction_reference THEN
+      IF v_payment.provider_reference IS NOT NULL AND v_payment.provider_reference<>p_transaction_reference THEN
         v_reason:='conflicting_provider_reference';
       ELSIF EXISTS (SELECT 1 FROM public.payments p WHERE p.provider='monnify'
          AND p.provider_reference=p_transaction_reference AND p.id<>v_payment_id) THEN

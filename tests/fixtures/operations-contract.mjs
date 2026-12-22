@@ -103,7 +103,7 @@ export async function exerciseOperations(db,run=async(n,fn)=>{await fn();console
    await q("select * from public.reconcile_payment_v1($1,'MNFY|unknown','unknown','PAID','20.50','NGN')",[e.event_id]);
    const r=(await queue("payment_event")).find(x=>x.case_id===e.event_id);assert.ok(r);assert.equal(r.order_number,null);assert.equal(r.state,"review");assert.equal(await ack("payment_event",r),true);
  });
- await run("unlinked merchant review blocks later confirmation and supplier claim",async()=>{
+ await run("merchant identity mismatch review blocks later confirmation and supplier claim",async()=>{
    const o=await create(),p=await claim(o);
    await service();
    const e=await one("select * from public.enqueue_payment_verification_v1('reconciliation',$1,'MNFY|mistaken',$2)",[createHash("sha256").update("ops-mistaken"+p.payment_id).digest("hex"),p.merchant_reference]);
