@@ -117,3 +117,9 @@ sandbox. Neither probe submits any supplier order or attempts payment.
 Fixture tests verify transport behavior, not external service availability.
 Actual sandbox credentials and the verified Nexus origin are required before
 external claims can be marked passed.
+
+Paystack is a second, test-mode payment provider candidate alongside Monnify.
+Its transport, timestamped webhook contract and standalone probe are not
+registered for customer checkout: existing financial SQL is Monnify-specific.
+Both providers require dedicated test credentials, external test evidence, and
+provider-neutral financial state-machine changes before customer activation.
