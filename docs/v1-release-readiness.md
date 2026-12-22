@@ -58,7 +58,7 @@ not sufficient.
 | Pinned tooling, TypeScript, unit/contract tests | Local pass | CI must repeat the exact branch commit |
 | Combined schema, application build, HTTP integration | Local pass | PGlite + synthetic HTTP/auth; no Supabase parity |
 | Browser end-to-end and real auth | Blocked | Working Chromium; signup confirmation, session expiry/logout, mobile UX, real Auth settings |
-| Actual multi-session PostgreSQL | Blocked | Real isolated PostgreSQL with role/RLS parity, concurrent order/payment/dispatch, retry and rollback |
+| Actual multi-session PostgreSQL | Awaiting native CI evidence | Disposable PostgreSQL 17 service; role/RLS parity against recovered schema and additional races remain open |
 | Migration and rollback | Blocked | Recover baseline again before cutover; reviewed migration packaging, backup/restore, privileges and compatibility |
 | Live payment readiness | Blocked | Independent real sandbox verification, signed fixtures, settlement/reversal evidence, merchant compliance, production approval |
 | Supplier readiness | Blocked | Verified sandbox adapter, external ID lookup, cost ceiling, real availability, funding and spend limits; no adapter registered |
@@ -69,3 +69,31 @@ not sufficient.
 Do not equate passing tests, a green CI workflow or successful compilation with
 payment or financial production readiness. No deadline or revenue projection
 is inferred from the local milestone.
+
+## Native PostgreSQL contention gate
+
+The branch CI now includes a separate native PostgreSQL 17 job. The service
+uses a fresh synthetic database, local container socket, no exposed host
+port, no production credentials, and no provider network calls. The major
+image tag tracks PostgreSQL 17 patch updates; the job prints the actual
+server version. The test refuses to operate outside its designated CI
+service or against a nonempty fixture schema.
+
+Each contested action uses two independent PostgreSQL sessions. The first
+holds its transaction open; the second must be observed waiting on that
+specific backend through `pg_blocking_pids` before the first commits. A
+timeout or unexpected error fails the gate instead of counting a serial
+execution as a concurrency pass. Cases include order replay and conflicting
+keys, duplicate payment claims, same/distinct inbox confirmation, cross-order
+provider-reference collision and retry, shared capacity, cross-provider
+dispatch, and repeated delivery verification. All balances and identities are
+synthetic. The workflow definition and Python harness receive static checks;
+native results must be verified from the completed job logs.
+
+Known open concurrency concern: identity-mismatch reconciliation can record an
+unlinked review without taking the corresponding order lock. A review and a
+supplier claim may race even though sequential review cases are denied.
+Investigate ordering and the claim-to-external-call boundary before enabling
+any supplier: database tests cannot prove external call atomicity. The native
+gate does not yet establish recovered Supabase policy parity or live provider
+correctness.

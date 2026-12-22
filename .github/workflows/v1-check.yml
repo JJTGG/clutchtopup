@@ -24,3 +24,26 @@ jobs:
       - run: pnpm check
       - name: Isolated production build and HTTP integration
         run: bash tests/browser/run-local.sh
+
+  postgres-concurrency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: clutchtopup_concurrency
+          POSTGRES_PASSWORD: synthetic-local-only
+        options: >-
+          --health-cmd "pg_isready -U postgres -d clutchtopup_concurrency"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Native PostgreSQL concurrent transaction integrity
+        env:
+          CTU_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python3 tests/postgres/concurrency.py
