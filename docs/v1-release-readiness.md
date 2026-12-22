@@ -1,0 +1,71 @@
+# First usable release — integration audit
+
+Decision: **NO-GO for production activation.** The branch is an isolated V1
+foundation, not a released or revenue-generating platform. No real payment,
+supplier charge, provider funding, migration or deployment is authorized.
+
+## Combined integration corrections
+
+- Recovered catalog RLS grants deny ordinary shopper access to supplier
+  mappings. Candidate 006 returns only eligible product IDs through a
+  private fixed-search-path function and narrow invoker wrapper. Active
+  products/games/providers, NGN, positive margin and exact-cent supplier
+  mapping costs are prerequisites. This is catalog eligibility, not live
+  availability, funding or a profitability guarantee.
+- Permanent-account checkout (verified email in the server action/UI);
+  authenticated anonymous users cannot create or read orders or operate queues
+  through V1 RPCs. The database requires the Supabase JWT is_anonymous claim
+  to be false. Login return is limited to the exact local checkout UUID or
+  account. No anonymous signup on checkout.
+- NGN and provider amount limits are enforced at creation and presentation;
+  digit-only numeric identifiers match fulfillment's conservative V1 contract.
+  Exact integer-cent checkout estimates, server-issued per-render request key,
+  validation of reserved and malformed catalog fields, and a single changing
+  total avoid the misleading old fixed-quantity summary. Server order price
+  remains authoritative; review current order total before payment.
+- Earlier candidates are intentionally revised before any release; always
+  validate the full current 001–006 chain as a unit, not individual historical
+  copies. Do not apply to production.
+
+## Reproducible local checks
+
+Run `pnpm check` with the pinned Node/pnpm tools. From a checkout with no real
+credentials or .env files and installed dependencies, run:
+
+```sh
+bash tests/browser/run-local.sh
+# Optional interactive-engine test (requires Python Playwright and Chromium):
+CHROMIUM_PATH=/path/to/chromium bash tests/browser/run-local.sh browser
+```
+
+The runner binds only loopback, starts fresh synthetic PGlite and a minimal
+Supabase HTTP shim, builds and starts Next with placeholder credentials and
+disabled payment flags, then disposes both processes. HTTP smoke posts actual
+server-action forms and exercises catalog, account authentication, order
+creation, exact price, history, cross-account denial, admin authorization and
+disabled webhooks; it asserts one order, zero payments and zero dispatches.
+The shim is not real Supabase Auth/PostgREST. The HTTP run passed with
+85 local tests and 10 cumulative recovered-schema scenarios. The browser
+launch failed because the Chromium executable was missing; the browser test
+is not verified until a working Chromium binary is available, and the tests do not use or
+fund any supplier. Build-only and local simulated role tests are necessary,
+not sufficient.
+
+## Release gate register
+
+| Gate | State | Evidence / remaining work |
+|---|---|---|
+| Pinned tooling, TypeScript, unit/contract tests | Local pass | CI must repeat the exact branch commit |
+| Combined schema, application build, HTTP integration | Local pass | PGlite + synthetic HTTP/auth; no Supabase parity |
+| Browser end-to-end and real auth | Blocked | Working Chromium; signup confirmation, session expiry/logout, mobile UX, real Auth settings |
+| Actual multi-session PostgreSQL | Blocked | Real isolated PostgreSQL with role/RLS parity, concurrent order/payment/dispatch, retry and rollback |
+| Migration and rollback | Blocked | Recover baseline again before cutover; reviewed migration packaging, backup/restore, privileges and compatibility |
+| Live payment readiness | Blocked | Independent real sandbox verification, signed fixtures, settlement/reversal evidence, merchant compliance, production approval |
+| Supplier readiness | Blocked | Verified sandbox adapter, external ID lookup, cost ceiling, real availability, funding and spend limits; no adapter registered |
+| Operations and customer support | Blocked | Durable retries, alerts, operator exception resolution, refunds, audit and reconciliation |
+| Legal/commercial readiness | Blocked | Supplier and payment contracts, consumer policies, privacy, net economics and refund obligations reviewed separately |
+| Deployment/launch | Withheld | Explicit approval, successful gates, safe cutover; main and deployment settings remain untouched |
+
+Do not equate passing tests, a green CI workflow or successful compilation with
+payment or financial production readiness. No deadline or revenue projection
+is inferred from the local milestone.

@@ -9,6 +9,9 @@ CREATE TABLE auth.users(id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
+  SELECT jsonb_build_object('is_anonymous',COALESCE(nullif(current_setting('request.jwt.claim.is_anonymous',true),'')::boolean,false))
+$$;
 CREATE TABLE public.games(id uuid PRIMARY KEY, name text NOT NULL, slug text NOT NULL UNIQUE, is_active boolean NOT NULL DEFAULT true);
 CREATE TABLE public.products(id uuid PRIMARY KEY, game_id uuid NOT NULL REFERENCES public.games(id), name text NOT NULL, slug text NOT NULL UNIQUE, price numeric(18,2) NOT NULL CHECK (price>=0), currency text NOT NULL, is_active boolean NOT NULL DEFAULT true, fulfillment_config jsonb NOT NULL);
 CREATE TABLE public.catalog_providers(id uuid PRIMARY KEY, slug text NOT NULL UNIQUE, name text NOT NULL, is_active boolean NOT NULL DEFAULT true);

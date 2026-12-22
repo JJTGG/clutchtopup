@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useActionState } from "react";
 
 import { submitOrder } from "@/app/actions/orders";
+import {quoteTotal} from "@/lib/orders/checkout-contract";
+import {money} from "@/lib/orders/lifecycle-contract";
 import { MAX_ORDER_QUANTITY } from "@/lib/orders/input";
 import type { FulfillmentConfig } from "@/lib/fulfillment/config";
 
@@ -12,10 +14,12 @@ export function CheckoutForm({
   config,
   price,
   currency,
+  idempotencyKey,
 }: {
   productId: string;
   config: FulfillmentConfig;
-  price: number;
+  price: string;
+  idempotencyKey: string;
   currency: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -23,13 +27,9 @@ export function CheckoutForm({
     null,
   );
 
-  const [idempotencyKey] = useState(() =>
-    crypto.randomUUID(),
-  );
-
-  const [quantity, setQuantity] = useState(1);
-
-  const total = price * quantity;
+  const [quantity, setQuantity] = useState("1");
+  let total:string|null=null;
+  try {if(/^[1-9][0-9]{0,2}$/.test(quantity)) total=quoteTotal(price,Number(quantity));}catch{}
 
   return (
     <form action={formAction} className="checkout-form">
@@ -85,9 +85,11 @@ export function CheckoutForm({
               ) : (
                 <input
                   name={field.key}
-                  type={field.type}
+                  type="text"
                   placeholder={field.placeholder}
                   required={field.required}
+                  maxLength={field.type==="number"?64:1024}
+                  pattern={field.type==="number"?"[0-9]{1,64}":undefined}
                   inputMode={
                     field.type === "number"
                       ? "numeric"
@@ -141,11 +143,7 @@ export function CheckoutForm({
             step="1"
             value={quantity}
             onChange={(event) => {
-              const next = Number(event.target.value);
-
-              if (Number.isInteger(next) && next >= 1 && next <= MAX_ORDER_QUANTITY) {
-                setQuantity(next);
-              }
+              setQuantity(event.target.value);
             }}
             required
           />
@@ -163,14 +161,14 @@ export function CheckoutForm({
           <span className="eyebrow">TOTAL</span>
 
           <strong>
-            {currency} {total.toLocaleString()}
+            {total===null?"Unavailable":money(currency,total)}
           </strong>
         </div>
 
-        <button type="submit" disabled={pending}>
+        <button type="submit" disabled={pending||total===null}>
           {pending
             ? "Creating order..."
-            : "Continue to payment →"}
+            : "Create order"}
         </button>
       </div>
     </form>

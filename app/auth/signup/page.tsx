@@ -1,12 +1,14 @@
 import Link from "next/link";
+import {checkoutReturn} from "@/lib/orders/checkout-contract";
 import { signup } from "@/app/actions/auth";
 
 export default async function SignupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string|string[] }>;
 }) {
   const params = await searchParams;
+  const next=checkoutReturn(params.next);
 
   return (
     <main className="auth-shell">
@@ -22,6 +24,7 @@ export default async function SignupPage({
         )}
 
         <form action={signup} className="auth-form">
+          <input type="hidden" name="next" value={next}/>
           <label>
             Email
             <input name="email" type="email" required autoComplete="email" />
@@ -42,7 +45,7 @@ export default async function SignupPage({
         </form>
 
         <p className="auth-footer">
-          Already registered? <Link href="/auth/login">Log in</Link>
+          Already registered? <Link href={"/auth/login?"+new URLSearchParams({next})}>Log in</Link>
         </p>
       </section>
     </main>

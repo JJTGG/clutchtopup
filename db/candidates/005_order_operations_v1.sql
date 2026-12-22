@@ -33,7 +33,8 @@ BEGIN
     OR NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.order_id=o.id AND i.product_snapshot->>'order_contract'='v1' AND i.subtotal=o.total) THEN
     RETURN QUERY SELECT 'legacy'::text,'legacy'::text,true,false; RETURN;
   END IF;
-  IF EXISTS(SELECT 1 FROM public.refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','completed')) THEN
+  IF o.currency<>'NGN' OR o.total<=0 OR o.total>999999999999.99
+     OR EXISTS(SELECT 1 FROM public.refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','completed')) THEN
     RETURN QUERY SELECT 'review'::text,'review'::text,true,false; RETURN;
   END IF;
   SELECT count(*) INTO n FROM public.payments x WHERE x.order_id=o.id;
@@ -152,7 +153,7 @@ RETURNS TABLE(id uuid,order_number text,created_at timestamptz,currency text,tot
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $$
  SELECT o.id,o.order_number,o.created_at,o.currency,o.total::text,s.payment_state,s.delivery_state,s.review_required
- FROM (SELECT x.* FROM public.orders x WHERE x.user_id=auth.uid()
+ FROM (SELECT x.* FROM public.orders x WHERE x.user_id=auth.uid() AND auth.jwt()->'is_anonymous'='false'::jsonb
    AND ((p_before_at IS NULL AND p_before_id IS NULL) OR
         (p_before_at IS NOT NULL AND p_before_id IS NOT NULL AND (x.created_at,x.id)<(p_before_at,p_before_id)))
    ORDER BY x.created_at DESC,x.id DESC LIMIT 26) o
@@ -173,7 +174,7 @@ AS $$
       'amount',t.amount::text,'currency',t.currency,'created_at',t.created_at) ORDER BY t.created_at DESC,t.id DESC)
       FROM (SELECT * FROM public.transactions WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 51) t),'[]'::jsonb))
  FROM public.orders o CROSS JOIN LATERAL private.order_state_v1(o.id) s
- WHERE o.user_id=auth.uid() AND o.order_number=p_order_number AND length(p_order_number) BETWEEN 1 AND 100;
+ WHERE o.user_id=auth.uid() AND auth.jwt()->'is_anonymous'='false'::jsonb AND o.order_number=p_order_number AND length(p_order_number) BETWEEN 1 AND 100;
 $$;
 
 -- Cases are observations/work items, never authority to move money or deliver.
@@ -217,7 +218,7 @@ RETURNS TABLE(case_id uuid,state text,updated_at timestamptz,order_number text,p
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR NOT COALESCE(private.is_admin(),false) THEN
+  IF auth.uid() IS NULL OR auth.jwt()->'is_anonymous' IS DISTINCT FROM 'false'::jsonb OR NOT COALESCE(private.is_admin(),false) THEN
     RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Administrator access required.';
   END IF;
   IF p_kind IS NULL OR p_kind NOT IN ('payment_event','payment_claim','dispatch','paid_order')
@@ -236,7 +237,7 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $$
 DECLARE actor uuid:=auth.uid();
 BEGIN
-  IF actor IS NULL OR NOT COALESCE(private.is_admin(),false) THEN
+  IF actor IS NULL OR auth.jwt()->'is_anonymous' IS DISTINCT FROM 'false'::jsonb OR NOT COALESCE(private.is_admin(),false) THEN
     RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Administrator access required.';
   END IF;
   IF p_case_id IS NULL OR p_state IS NULL OR p_observed_at IS NULL THEN RAISE EXCEPTION 'Invalid case.'; END IF;

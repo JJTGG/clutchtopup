@@ -38,7 +38,7 @@ DECLARE
   v_number text;
   v_total numeric(18,2);
 BEGIN
-  IF v_user IS NULL THEN
+  IF v_user IS NULL OR auth.jwt()->'is_anonymous' IS DISTINCT FROM 'false'::jsonb THEN
     RAISE EXCEPTION USING ERRCODE = 'CT004', MESSAGE = 'Authentication required.';
   END IF;
   IF p_product_id IS NULL OR p_quantity IS NULL OR p_quantity NOT BETWEEN 1 AND 100
@@ -95,7 +95,7 @@ BEGIN
   WHERE p.id = p_product_id AND p.is_active AND g.is_active
   FOR SHARE OF p, g;
 
-  IF NOT FOUND OR v_product.price <= 0 OR v_product.currency !~ '^[A-Z]{3,10}$' THEN
+  IF NOT FOUND OR v_product.price <= 0 OR v_product.currency <> 'NGN' THEN
     RAISE EXCEPTION USING ERRCODE = 'CT002', MESSAGE = 'Product unavailable.';
   END IF;
 
@@ -103,6 +103,8 @@ BEGIN
   PERFORM 1 FROM public.product_provider_mappings m
   JOIN public.catalog_providers cp ON cp.id = m.provider_id
   WHERE m.product_id = p_product_id AND m.available AND cp.is_active
+    AND m.currency=v_product.currency AND m.provider_cost>0 AND m.provider_cost<v_product.price
+    AND m.provider_cost=round(m.provider_cost,2)
   ORDER BY m.id LIMIT 1 FOR SHARE OF m, cp;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'CT002', MESSAGE = 'Product unavailable.';
@@ -124,7 +126,7 @@ BEGIN
        OR jsonb_typeof(v_field->'key') IS DISTINCT FROM 'string'
        OR v_key !~ '^[A-Za-z][A-Za-z0-9_]{0,63}$'
        OR v_key IN ('productId','quantity','idempotencyKey','constructor','prototype')
-       OR v_key = ANY(v_seen) OR (v_key = 'region' AND v_region_required)
+       OR v_key = ANY(v_seen) OR v_key = 'region'
        OR COALESCE(v_field->>'type','') NOT IN ('text','number','select')
        OR jsonb_typeof(v_field->'required') IS DISTINCT FROM 'boolean' THEN
       RAISE EXCEPTION USING ERRCODE = 'CT002', MESSAGE = 'Product unavailable.';
@@ -153,14 +155,9 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'CT001', MESSAGE = 'Invalid recipient information.';
     END IF;
     IF v_field->>'type' = 'number' THEN
-      IF v_value !~ '^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$' THEN
-        RAISE EXCEPTION USING ERRCODE = 'CT001', MESSAGE = 'Invalid recipient information.';
+      IF v_value !~ '^[0-9]{1,64}$' THEN
+        RAISE EXCEPTION USING ERRCODE = 'CT001', MESSAGE = 'Invalid numeric identifier.';
       END IF;
-      BEGIN
-        PERFORM v_value::double precision;
-      EXCEPTION WHEN numeric_value_out_of_range OR invalid_text_representation THEN
-        RAISE EXCEPTION USING ERRCODE = 'CT001', MESSAGE = 'Invalid recipient information.';
-      END;
     END IF;
   END LOOP;
 
@@ -175,7 +172,7 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = 'CT001', MESSAGE = 'Invalid recipient information.';
   END IF;
 
-  IF v_product.price * p_quantity > 9999999999999999.99::numeric THEN
+  IF v_product.price * p_quantity > 999999999999.99::numeric THEN
     RAISE EXCEPTION USING ERRCODE = 'CT002', MESSAGE = 'Product unavailable.';
   END IF;
   v_total := v_product.price * p_quantity;

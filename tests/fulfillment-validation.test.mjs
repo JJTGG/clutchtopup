@@ -40,13 +40,13 @@ test("rejects non-string values rather than coercing them", () => {
 });
 
 test("rejects non-decimal and non-finite numeric input", () => {
-  for (const value of ["NaN", "Infinity", "0x10", "0b10", "1e999", "12abc", " 12 ", "12\n", "1_2"]) {
+  for (const value of ["NaN", "Infinity", "0x10", "0b10", "1e999", "12abc", " 12 ", "12\n", "1_2","-3","+4","1.2",".5","2e3"]) {
     assert.throws(() => validateFulfillmentData(config, { ...valid, number: value }), /valid number/);
   }
 });
 
-test("accepts finite decimal input without rewriting it", () => {
-  for (const value of ["0", "-3", "+4", "1.2", ".5", "2e3"]) {
+test("accepts digit identifiers without rewriting them", () => {
+  for (const value of ["0","3","0004","123456789012345678901234567890"]) {
     assert.doesNotThrow(() => validateFulfillmentData(config, { ...valid, number: value }));
   }
 });

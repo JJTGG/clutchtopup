@@ -73,14 +73,9 @@ export async function getGameBySlug(
     (product) => product.id,
   );
 
-  const { data: mappings, error: mappingError } =
-    await supabase
-      .from("product_provider_mappings")
-      .select("product_id")
-      .in("product_id", productIds)
-      .eq("available", true);
+  const {data:mappings,error:mappingError}=await supabase.rpc("catalog_sellable_v1",{p_product_ids:productIds});
 
-  if (mappingError) {
+  if (mappingError || !Array.isArray(mappings)) {
     console.error(
       "getGameBySlug mappings failed:",
       mappingError,
@@ -90,7 +85,7 @@ export async function getGameBySlug(
 
   const mappedProductIds = new Set(
     mappings.map(
-      (mapping) => mapping.product_id,
+      (mapping: {product_id:string}) => mapping.product_id,
     ),
   );
 
@@ -135,18 +130,8 @@ export async function getProductById(
     return null;
   }
 
-  const { data: mapping, error: mappingError } =
-    await supabase
-      .from("product_provider_mappings")
-      .select("id")
-      .eq("product_id", productId)
-      .eq("available", true)
-      .limit(1)
-      .maybeSingle();
-
-  if (mappingError || !mapping) {
-    return null;
-  }
+  const {data:mapping,error:mappingError}=await supabase.rpc("catalog_sellable_v1",{p_product_ids:[productId]});
+  if(mappingError||!Array.isArray(mapping)||mapping.length!==1||mapping[0]?.product_id!==productId)return null;
 
   return product;
 }

@@ -23,3 +23,16 @@ See [schema recovery](docs/schema-recovery.md) for the database baseline gate.
 Automatic Git deployments are disabled for this development branch through
 `vercel.json`. Do not manually deploy it or merge it into main until release
 gates are satisfied and deployment is authorized.
+
+## Integrated V1 release gate
+
+See [V1 release readiness](docs/v1-release-readiness.md). To run the
+compiled application against the disposable loopback fixture with all
+payment and supplier actions disabled:
+
+```sh
+bash tests/browser/run-local.sh
+```
+
+Do not run the fixture using real credentials. Passing the local gate does
+not authorize production activation.

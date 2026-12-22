@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {checkoutReturn} from "@/lib/orders/checkout-contract";
 import { login } from "@/app/actions/auth";
 
 export default async function LoginPage({
@@ -7,9 +8,11 @@ export default async function LoginPage({
   searchParams: Promise<{
     error?: string;
     registered?: string;
+    next?: string|string[];
   }>;
 }) {
   const params = await searchParams;
+  const next=checkoutReturn(params.next);
 
   return (
     <main className="auth-shell">
@@ -18,7 +21,7 @@ export default async function LoginPage({
         <h1>Log in</h1>
 
         {params.registered && (
-          <p className="notice">Account created. You can now log in.</p>
+          <p className="notice">Check your email for verification instructions before logging in.</p>
         )}
 
         {params.error && (
@@ -26,6 +29,7 @@ export default async function LoginPage({
         )}
 
         <form action={login} className="auth-form">
+          <input type="hidden" name="next" value={next}/>
           <label>
             Email
             <input name="email" type="email" required autoComplete="email" />
@@ -45,7 +49,7 @@ export default async function LoginPage({
         </form>
 
         <p className="auth-footer">
-          No account? <Link href="/auth/signup">Create one</Link>
+          No account? <Link href={"/auth/signup?"+new URLSearchParams({next})}>Create one</Link>
         </p>
       </section>
     </main>

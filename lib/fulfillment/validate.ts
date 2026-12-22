@@ -20,8 +20,7 @@ export function validateFulfillmentData(
     }
 
     if (field.type === "number" &&
-        (value !== value.trim() || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ||
-         !Number.isFinite(Number(value)))) {
+        (!/^\d{1,64}$/.test(value) || value.trim()!==value)) {
       throw new Error(`${field.label} must be a valid number.`);
     }
 

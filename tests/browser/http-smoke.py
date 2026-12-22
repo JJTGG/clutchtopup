@@ -1,0 +1,71 @@
+"""HTTP/form integration test of the compiled app; no browser runtime needed."""
+from html.parser import HTMLParser
+from http.cookiejar import CookieJar
+from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler, Request, HTTPRedirectHandler
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+import json
+import uuid
+
+APP="http://127.0.0.1:49102"
+BACKEND="http://127.0.0.1:49101"
+PRODUCT="a3000000-0000-4000-8000-000000000001"
+CHECKOUT=APP+"/checkout/"+PRODUCT
+
+class Forms(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.forms=[]; self.form=None
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if tag=="form": self.form={}
+        elif tag=="input" and self.form is not None and a.get("name"):
+            self.form[a["name"]]=a.get("value","")
+    def handle_endtag(self,tag):
+        if tag=="form" and self.form is not None:
+            self.forms.append(self.form);self.form=None
+
+class LocalOnlyRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        if not newurl.startswith(APP+"/") and not newurl.startswith(BACKEND+"/"):
+            raise AssertionError("External redirect blocked")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+def client():
+    return build_opener(ProxyHandler({}),HTTPCookieProcessor(CookieJar()),LocalOnlyRedirect())
+def fetch(c,url,data=None,headers=None):
+    assert url.startswith(APP+"/") or url.startswith(BACKEND+"/")
+    try:
+        with c.open(Request(url,data=data,headers=headers or {}),timeout=15) as r:
+            assert r.url.startswith(APP+"/") or r.url.startswith(BACKEND+"/")
+            return r.status,r.url,r.read().decode()
+    except HTTPError as e:
+        return e.code,e.url,e.read().decode()
+def form(c,url,selector,values):
+    status,_,html=fetch(c,url);assert status==200,status
+    parser=Forms();parser.feed(html)
+    fields=next(f for f in parser.forms if selector in f)
+    fields.update(values)
+    boundary="CTUFixture"+uuid.uuid4().hex
+    data=b"".join((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").encode() for k,v in fields.items())+f"--{boundary}--\r\n".encode()
+    return fetch(c,url,data,{"Content-Type":"multipart/form-data; boundary="+boundary,"Origin":APP})
+def login(c,name,next_path="/account"):
+    return form(c,APP+"/auth/login?"+urlencode({"next":next_path}),"email",{"email":name+"@example.invalid","password":"fixture-password"})
+
+c=client()
+code,_,html=fetch(c,APP+"/games/synthetic");assert code==200 and "Synthetic top-up" in html
+code,_,html=fetch(c,CHECKOUT);assert code==200 and "Sign in before creating an order" in html and 'name="idempotencyKey"' not in html
+code,url,html=login(c,"buyer","/checkout/"+PRODUCT);assert code==200 and url==CHECKOUT,(code,url)
+assert 'name="idempotencyKey"' in html
+code,url,html=form(c,CHECKOUT,"idempotencyKey",{"player":"000123","quantity":"3"})
+assert code==200 and url.startswith(APP+"/orders/"),(code,url,html[:200])
+order_url=url
+assert "Awaiting payment" in html and "Checkout unavailable" in html and "NGN 30.75" in html
+code,_,html=fetch(c,APP+"/orders");assert code==200 and order_url.rsplit("/",1)[1] in html
+other=client();code,url,_=login(other,"other");assert code==200 and url==APP+"/account"
+code,_,html=fetch(other,order_url);assert code==404 or "This page could not be found" in html
+code,url,_=fetch(other,APP+"/admin/operations");assert code==200 and url==APP+"/account?error=forbidden",(code,url)
+admin=client();code,url,_=login(admin,"admin","https://example.invalid");assert code==200 and url==APP+"/account"
+code,_,html=fetch(admin,APP+"/admin/operations");assert code==200 and "Operations review" in html
+assert fetch(admin,APP+"/api/webhooks/monnify",b"{}",{"Content-Type":"application/json"})[0]==503
+assert fetch(admin,APP+"/api/webhooks/nexus",b"{}",{"Content-Type":"application/json"})[0]==503
+assert json.loads(fetch(c,BACKEND+"/fixture/counts")[2])=={"orders":1,"payments":0,"dispatches":0}
+print("PASS: compiled HTTP catalog, verified login and checkout, exact order total, ownership, admin gate, local redirect and disabled payments/supplier")

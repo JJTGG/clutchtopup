@@ -22,3 +22,5 @@ jobs:
       - run: npm install --global --ignore-scripts pnpm@11.25.0
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm check
+      - name: Isolated production build and HTTP integration
+        run: bash tests/browser/run-local.sh

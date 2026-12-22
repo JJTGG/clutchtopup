@@ -23,20 +23,9 @@ export async function submitOrder(
 
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    const { error } =
-      await supabase.auth.signInAnonymously();
-
-    if (error) {
-      return {
-        error:
-          "Unable to start checkout. Please try again.",
-      };
-    }
+  const {data:{user},error}=await supabase.auth.getUser();
+  if(error||!user||user.is_anonymous||!user.email||!user.email_confirmed_at){
+    return {error:"Sign in with a verified email before creating an order."};
   }
 
   let result;

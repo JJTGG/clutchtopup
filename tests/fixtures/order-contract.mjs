@@ -69,13 +69,16 @@ export async function exerciseOrderContract(db, run = async(name, fn) => { await
     await rejects(()=>q("select public.create_order_atomic($1,1,'{}'::jsonb,'old')",[product]),"42501");
     await rejects(()=>q("insert into public.orders(order_number,user_id,status,currency,subtotal,discount,total,idempotency_key) values ('invalid',$1,'paid','NGN',0,0,0,'direct')",[user1]),"42501");
     await asUser(null);await rejects(()=>order("no-user"),"CT004");
+    await asUser(user1);await q("select set_config('request.jwt.claim.is_anonymous','true',false)");
+    await rejects(()=>order("anonymous-session"),"CT004");
+    await q("select set_config('request.jwt.claim.is_anonymous','false',false)");
     await asUser(null,"anon");await rejects(()=>order("anon"),"42501");
     await asUser(user1,"service_role");await rejects(()=>order("service"),"42501");
     assert.deepEqual(await counts(),{orders:2,items:2,recipient:2});
   });
   await run("malformed and undeclared fields, invalid numeric and quantity rejected",async()=>{
     await asUser(user1);
-    for(const data of [null,[],{...recipient,player:true},{...recipient,player:" "},{...recipient,region:""},{...recipient,server:"X"},{...recipient,extra:"x"},{...recipient,player:"x".repeat(1025)},{...recipient,player:"abc\n"},{...recipient,number:"0x10"},{...recipient,number:"1e999"},{...recipient,number:"2 "}]){
+    for(const data of [null,[],{...recipient,player:true},{...recipient,player:" "},{...recipient,region:""},{...recipient,server:"X"},{...recipient,extra:"x"},{...recipient,player:"x".repeat(1025)},{...recipient,player:"abc\n"},{...recipient,number:"0x10"},{...recipient,number:"1e999"},{...recipient,number:"1.25"},{...recipient,number:"2 "}]){
       await rejects(()=>order("invalid",data),"CT001");
     }
     for(const qty of [0,101,-1,null])await rejects(()=>order("invalid",recipient,qty),"CT001");
@@ -94,9 +97,12 @@ export async function exerciseOrderContract(db, run = async(name, fn) => { await
   await run("invalid catalog config and excessive total fail closed; exact decimal survives",async()=>{
     await owner();await q("update public.products set fulfillment_config='{}'::jsonb where id=$1",[product]);
     await asUser(user1);await rejects(()=>order("bad-config"),"CT002");
-    await owner();await q("update public.products set fulfillment_config=$2::jsonb,price=9999999999999999.99 where id=$1",[product,JSON.stringify(config)]);
+    await owner();await q("update public.products set fulfillment_config=$2::jsonb,currency='USD' where id=$1",[product,JSON.stringify(config)]);
+    await asUser(user1);await rejects(()=>order("unsupported-currency"),"CT002");
+    await owner();await q("update public.products set currency='NGN' where id=$1",[product]);
+    await owner();await q("update public.products set fulfillment_config=$2::jsonb,price=999999999999.99 where id=$1",[product,JSON.stringify(config)]);
     await asUser(user1);await rejects(()=>order("overflow"),"CT002");
-    const exact=await order("exact",recipient,1);assert.equal(exact.total,"9999999999999999.99");
+    const exact=await order("exact",recipient,1);assert.equal(exact.total,"999999999999.99");
     assert.deepEqual(await counts(),{orders:3,items:3,recipient:3});
     await q("update public.products set price=12.35 where id=$1",[product]);
   });

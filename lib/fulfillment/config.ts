@@ -28,7 +28,7 @@ export function parseFulfillmentConfig(
 
   const config = value as Record<string, unknown>;
 
-  if (!Array.isArray(config.fields)) {
+  if (!Array.isArray(config.fields) || config.fields.length>32) {
     throw new Error("Invalid fulfillment fields.");
   }
 
@@ -41,6 +41,7 @@ export function parseFulfillmentConfig(
     );
   }
 
+  const seen=new Set<string>();
   const fields: FulfillmentField[] =
     config.fields.map(
       (field): FulfillmentField => {
@@ -57,8 +58,9 @@ export function parseFulfillmentConfig(
           field as Record<string, unknown>;
 
         if (
-          typeof item.key !== "string" ||
-          typeof item.label !== "string" ||
+          typeof item.key !== "string" || item.key.trim()!==item.key || !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(item.key) ||
+          ["productId","quantity","idempotencyKey","constructor","prototype","region"].includes(item.key) || seen.has(item.key) ||
+          typeof item.label !== "string" || !item.label.trim() || item.label.length>200 ||
           !(
             item.type === "text" ||
             item.type === "number" ||
@@ -87,6 +89,10 @@ export function parseFulfillmentConfig(
           );
         }
 
+        if(item.type==="select"&&(!Array.isArray(item.options)||!item.options.length||
+          item.options.some(option=>!option.trim()||new TextEncoder().encode(option).length>1024||/[\u0000-\u001f\u007f]/.test(option))||
+          new Set(item.options).size!==item.options.length))throw new Error("Invalid fulfillment field options.");
+        seen.add(item.key);
         return {
           key: item.key,
           label: item.label,

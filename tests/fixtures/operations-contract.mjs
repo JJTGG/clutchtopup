@@ -33,6 +33,10 @@ export async function exerciseOperations(db,run=async(n,fn)=>{await fn();console
    assert.deepEqual(Object.keys(d).sort(),["can_pay","created_at","currency","delivery_state","id","items","order_number","payment_state","review_required","total","transactions"].sort());
    assert.equal(await detail(o,b),null);assert.equal(await detail(o,admin),null);assert.equal(await detail(other,a),null);
    await user(a);assert.equal((await q("select * from public.customer_orders_v1(null,null)")).rows.length,1);
+   await q("select set_config('request.jwt.claim.is_anonymous','true',false)");
+   assert.equal((await q("select * from public.customer_orders_v1(null,null)")).rows.length,0);
+   assert.equal((await one("select public.customer_order_v1($1) v",[o.order_number])).v,null);
+   await q("select set_config('request.jwt.claim.is_anonymous','false',false)");
    await user(admin);
    for(const table of ["orders","payments","transactions","order_items","order_fulfillment_data","fulfillment_requests","fulfillment_provider_orders","refunds"]){
      await assert.rejects(()=>q("select * from public."+table),e=>e.code==="42501");
