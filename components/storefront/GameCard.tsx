@@ -5,6 +5,7 @@ type GameCardProps = {
   slug: string;
   description: string | null;
   imageUrl: string | null;
+  headingLevel?: 2 | 3;
 };
 
 export function GameCard({
@@ -12,10 +13,12 @@ export function GameCard({
   slug,
   description,
   imageUrl,
+  headingLevel = 2,
 }: GameCardProps) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <Link
-      href={`/games/${slug}`}
+      href={`/games/${encodeURIComponent(slug)}`}
       className="game-card"
       style={
         imageUrl
@@ -33,7 +36,7 @@ export function GameCard({
       <div className="game-card-content">
         <div>
           <p className="game-card-kicker">GAME</p>
-          <h2>{name}</h2>
+          <Heading>{name}</Heading>
 
           {description && <p>{description}</p>}
         </div>

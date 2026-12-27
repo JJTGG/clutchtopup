@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ClutchTopUp",
-  description: "Fast digital gaming top-ups.",
+  description: "Explore digital services and manage your top-up orders.",
 };
 
 export default function RootLayout({

@@ -1,3 +1,4 @@
+import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -18,7 +19,7 @@ export default async function AccountPage() {
   }
 
   return (
-    <main className="auth-shell">
+    <StorefrontLayout className="auth-shell" current="account">
       <section className="auth-card">
         <p className="eyebrow">
           ACCOUNT
@@ -39,6 +40,6 @@ export default async function AccountPage() {
           </button>
         </form>
       </section>
-    </main>
+    </StorefrontLayout>
   );
 }

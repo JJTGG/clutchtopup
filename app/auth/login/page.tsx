@@ -1,3 +1,4 @@
+import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
 import Link from "next/link";
 import {checkoutReturn} from "@/lib/orders/checkout-contract";
 import { login } from "@/app/actions/auth";
@@ -15,7 +16,7 @@ export default async function LoginPage({
   const next=checkoutReturn(params.next);
 
   return (
-    <main className="auth-shell">
+    <StorefrontLayout className="auth-shell" current="login">
       <section className="auth-card">
         <p className="eyebrow">CLUTCHTOPUP</p>
         <h1>Log in</h1>
@@ -52,6 +53,6 @@ export default async function LoginPage({
           No account? <Link href={"/auth/signup?"+new URLSearchParams({next})}>Create one</Link>
         </p>
       </section>
-    </main>
+    </StorefrontLayout>
   );
 }

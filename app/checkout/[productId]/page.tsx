@@ -1,3 +1,4 @@
+import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import {createClient} from "@/lib/supabase/server";
@@ -5,8 +6,6 @@ import {checkoutPrice} from "@/lib/orders/checkout-contract";
 import {money} from "@/lib/orders/lifecycle-contract";
 import { notFound } from "next/navigation";
 
-import { SiteFooter } from "@/components/storefront/SiteFooter";
-import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { getProductById } from "@/lib/catalog/queries";
 import { parseFulfillmentConfig } from "@/lib/fulfillment/config";
 
@@ -38,12 +37,9 @@ export default async function CheckoutPage({
     : product.games;
 
   return (
-    <>
-      <SiteHeader />
-
-      <main className="storefront-shell checkout-page">
+    <StorefrontLayout className="checkout-page">
         <div className="checkout-heading">
-          <a href={`/games/${game.slug}`} className="back-link">
+          <a href={`/games/${encodeURIComponent(game.slug)}`} className="back-link">
             ← Back to {game.name}
           </a>
 
@@ -109,11 +105,6 @@ export default async function CheckoutPage({
             </p>
           </aside>
         </div>
-      </main>
-
-      <div className="storefront-shell">
-        <SiteFooter />
-      </div>
-    </>
+    </StorefrontLayout>
   );
 }

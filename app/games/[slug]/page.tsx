@@ -1,7 +1,6 @@
+import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SiteFooter } from "@/components/storefront/SiteFooter";
-import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { getGameBySlug } from "@/lib/catalog/queries";
 
 export default async function GamePage({
@@ -21,10 +20,7 @@ export default async function GamePage({
   );
 
   return (
-    <main>
-      <SiteHeader />
-
-      <div className="storefront-shell">
+    <StorefrontLayout>
         <Link href="/games" className="back-link">
           ← Games
         </Link>
@@ -97,8 +93,6 @@ export default async function GamePage({
           )}
         </section>
 
-        <SiteFooter />
-      </div>
-    </main>
+    </StorefrontLayout>
   );
 }

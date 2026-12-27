@@ -29,7 +29,7 @@ for i in $(seq 1 30); do
 done
 if [[ "$ready" != true ]]; then echo "Local fixture did not become ready" >&2; exit 1; fi
 if [[ "$mode" == "browser" ]]; then
-  "${local_env[@]}" "CHROMIUM_PATH=${CHROMIUM_PATH:-}" python tests/browser/smoke.py
+  "${local_env[@]}" "CHROMIUM_PATH=${CHROMIUM_PATH:-}" "CTU_UI_SCREENSHOT_DIR=${CTU_UI_SCREENSHOT_DIR:-}" python tests/browser/smoke.py
 else
   "${local_env[@]}" python tests/browser/http-smoke.py
 fi

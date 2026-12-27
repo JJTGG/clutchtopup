@@ -1,27 +1,32 @@
+import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
 import { GameCard } from "@/components/storefront/GameCard";
-import { SiteFooter } from "@/components/storefront/SiteFooter";
-import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { getActiveGames } from "@/lib/catalog/queries";
 
 export default async function GamesPage() {
-  const games = await getActiveGames();
+  let games: Awaited<ReturnType<typeof getActiveGames>> | null = null;
+  try {
+    games = await getActiveGames();
+  } catch {
+    // Treat failed catalogue loading differently from an empty catalogue.
+  }
 
   return (
-    <main>
-      <SiteHeader />
-
-      <div className="storefront-shell">
+    <StorefrontLayout current="games">
         <section className="page-intro">
-          <p className="eyebrow">CLUTCHTOPUP / GAMES</p>
+          <p className="eyebrow">MARKETPLACE / GAMING</p>
           <h1>Choose a game.</h1>
           <p className="lead">
-            Select a game to see the available top-ups.
+            Select a game to check its listed top-ups.
           </p>
         </section>
 
-        {games.length === 0 ? (
+        {games === null ? (
           <div className="empty-state">
-            <p>No games are currently available.</p>
+            <p>The gaming catalogue could not be loaded. Please try again later.</p>
+          </div>
+        ) : games.length === 0 ? (
+          <div className="empty-state">
+            <p>No games are currently listed.</p>
           </div>
         ) : (
           <section className="game-grid game-grid-large">
@@ -37,8 +42,6 @@ export default async function GamesPage() {
           </section>
         )}
 
-        <SiteFooter />
-      </div>
-    </main>
+    </StorefrontLayout>
   );
 }

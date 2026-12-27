@@ -41,6 +41,7 @@ const rpc={
  acknowledge_operation_v1:["select public.acknowledge_operation_v1($1,$2,$3,$4) v",["p_kind","p_case_id","p_state","p_observed_at"],true],
 };
 let queue=Promise.resolve();
+let catalogueMode="normal";
 const server=createServer((req,res)=>{
  queue=queue.catch(()=>{}).then(async()=>{
   const url=new URL(req.url,"http://127.0.0.1:"+port),path=url.pathname,token=req.headers.authorization?.replace(/^Bearer /,""),actor=issued.get(token);
@@ -51,7 +52,19 @@ const server=createServer((req,res)=>{
    }
    if(path==="/auth/v1/user")return actor?json(res,200,actor):json(res,401,{code:"bad_jwt",msg:"No fixture session"});
    if(path==="/auth/v1/logout")return json(res,200,{});
-   if(path==="/rest/v1/games")return json(res,200,url.searchParams.has("slug")?game:[game]);
+   // Test-only switch for verifying empty and unavailable catalogues; the
+   // server is loopback-only and all records are synthetic.
+   if(path==="/fixture/catalogue-mode"&&req.method==="POST"){
+    const v=await body(req);
+    if(!["normal","empty","error"].includes(v.mode))return json(res,400,{message:"Invalid fixture mode"});
+    catalogueMode=v.mode;
+    return json(res,200,{mode:catalogueMode});
+   }
+   if(path==="/rest/v1/games"){
+    if(catalogueMode==="error")return json(res,503,{message:"Synthetic catalogue unavailable"});
+    if(catalogueMode==="empty")return url.searchParams.has("slug")?json(res,406,{code:"PGRST116",message:"No game"}):json(res,200,[]);
+    return json(res,200,url.searchParams.has("slug")?game:[game]);
+   }
    if(path==="/rest/v1/products")return json(res,200,url.searchParams.has("id")?product:[product]);
    if(path==="/rest/v1/user_roles"&&token==="synthetic-local-service"){
     return json(res,200,url.searchParams.get("user_id")==="eq."+ids.admin?[{roles:{name:"admin"}}]:[]);

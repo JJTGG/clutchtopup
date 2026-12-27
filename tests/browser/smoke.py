@@ -15,8 +15,8 @@ def login(page, name):
     page.get_by_label("Password").fill("fixture-password")
     page.get_by_role("button", name="Log in").click()
 
-def page_for(browser):
-    context = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+def page_for(browser, width=390, height=844):
+    context = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
     # Only the two loopback HTTP origins are permitted by browser request routing.
     def local_only(route):
         u = urlsplit(route.request.url)
@@ -27,10 +27,76 @@ def page_for(browser):
     context.route("**/*", local_only)
     return context, context.new_page()
 
+def assert_layout(page, path, title):
+    page.goto(APP + path)
+    expect(page.get_by_role("heading", level=1, name=title)).to_be_visible()
+    assert page.get_by_role("main").count() == 1
+    assert page.get_by_role("navigation", name="Main navigation").count() == 1
+    assert page.get_by_role("navigation", name="Footer navigation").count() == 1
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (path, page.viewport_size)
+    assert page.locator("body").evaluate("(el) => el.scrollWidth <= innerWidth"), (path, page.viewport_size)
+
+def assert_marketplace(browser):
+    categories = ["Gaming", "Mobile airtime", "Mobile data", "Gift cards & vouchers",
+                  "Utilities", "Connectivity", "Mobility & transit"]
+    for width, height in [(320, 720), (390, 844), (768, 1024), (1440, 900)]:
+        ctx, page = page_for(browser, width, height)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert_layout(page, "/", "Your digital world, topped up.")
+        expect(page.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Marketplace")).to_have_attribute("aria-current", "page")
+        directory = page.get_by_role("region", name="Explore services")
+        expect(directory.get_by_role("listitem")).to_have_count(7)
+        for name in categories:
+            card = directory.get_by_role("listitem").filter(has=page.get_by_role("heading", name=name, exact=True))
+            expect(card).to_have_count(1)
+            if name == "Gaming":
+                expect(card.get_by_role("link", name="Browse games")).to_have_attribute("href", "/games")
+            else:
+                expect(card.get_by_text("Not available", exact=True)).to_be_visible()
+                assert card.locator("a, button, input, select, textarea, form, [tabindex]").count() == 0
+        expect(page.get_by_role("heading", name="Synthetic game")).to_be_visible()
+        # Keyboard bypass works; the focus indicator is not just a hover style.
+        page.keyboard.press("Tab")
+        expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+        assert page.get_by_role("link", name="Skip to content").evaluate("(el) => getComputedStyle(el).outlineStyle !== 'none'")
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("main")).to_be_focused()
+        directory.get_by_role("link", name="Browse games").click()
+        page.wait_for_url(APP + "/games")
+        expect(page.get_by_role("heading", name="Choose a game.")).to_be_visible()
+        page.get_by_role("link").filter(has=page.get_by_role("heading", name="Synthetic game")).click()
+        page.wait_for_url(APP + "/games/synthetic")
+        assert_layout(page, "/games/synthetic", "Synthetic game")
+        assert_layout(page, "/auth/login", "Log in")
+        assert_layout(page, "/auth/signup", "Create account")
+        assert_layout(page, "/checkout/" + PRODUCT, "Prepare your top-up.")
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            # Optional local-only review; screenshots contain synthetic data.
+            page.goto(APP + "/")
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"marketplace-{width}.png"), full_page=True)
+        assert not errors, errors
+        ctx.close()
+    ctx, page = page_for(browser)
+    try:
+        for mode, message in [("empty", "No games are currently listed."), ("error", "The gaming catalogue could not be loaded. Please try again later.")]:
+            assert page.request.post(BACKEND + "/fixture/catalogue-mode", data={"mode": mode}).ok
+            for path in ["/", "/games"]:
+                page.goto(APP + path)
+                expect(page.get_by_text(message, exact=True)).to_be_visible()
+                assert page.get_by_role("link").filter(has=page.get_by_role("heading", name="Synthetic game")).count() == 0
+            page.goto(APP + "/")
+            expect(page.get_by_role("region", name="Explore services").get_by_role("listitem")).to_have_count(7)
+    finally:
+        assert page.request.post(BACKEND + "/fixture/catalogue-mode", data={"mode": "normal"}).ok
+        ctx.close()
+    print("PASS: marketplace directory, unavailable category guards, keyboard skip link, empty/error states and customer layouts at 320/390/768/1440px")
+
 with sync_playwright() as p:
     override = os.environ.get("CHROMIUM_PATH")
     browser = p.chromium.launch(**({"executable_path": override} if override else {}), args=["--disable-dev-shm-usage", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     print("Native Chromium:", browser.version, flush=True)
+    assert_marketplace(browser)
     ctx, page = page_for(browser)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -42,6 +108,7 @@ with sync_playwright() as p:
     page.get_by_role("link", name="Log in or create an account").click()
     login(page, "buyer")
     page.wait_for_url(CHECKOUT)
+    expect(page.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Account")).to_be_visible()
     page.get_by_label("Player ID").fill("000123")
     page.get_by_label("Quantity").fill("0")
     expect(page.get_by_role("button", name="Create order")).to_be_disabled()
@@ -51,6 +118,7 @@ with sync_playwright() as p:
     page.wait_for_url(APP+"/orders/**")
     order_url=page.url
     expect(page.get_by_role("heading",name="Awaiting payment")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     expect(page.get_by_text("Checkout unavailable")).to_be_visible()
     expect(page.locator(".order-summary-total").get_by_text("NGN 30.75",exact=True)).to_be_visible()
     page.get_by_role("main").get_by_role("link", name="Order history",exact=True).click()

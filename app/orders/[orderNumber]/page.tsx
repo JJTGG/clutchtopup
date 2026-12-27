@@ -1,7 +1,6 @@
+import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
 import Link from "next/link";
 import {notFound} from "next/navigation";
-import {SiteFooter} from "@/components/storefront/SiteFooter";
-import {SiteHeader} from "@/components/storefront/SiteHeader";
 import {createClient} from "@/lib/supabase/server";
 import {customerOrder} from "@/lib/orders/lifecycle";
 import {statusLabel,paymentLabels,deliveryLabels,money} from "@/lib/orders/lifecycle-contract";
@@ -16,13 +15,13 @@ export default async function OrderPage({params}:{params:Promise<{orderNumber:st
   if(error||!user||user.is_anonymous)notFound();
   let order;
   try{order=await customerOrder(orderNumber);}catch{
-    return <><SiteHeader/><main className="storefront-shell order-page"><h1>Order tracking unavailable</h1><p>We cannot verify your order status right now. Do not start another payment. Try refreshing later.</p><Link href="/orders">Order history</Link></main></>;
+    return <StorefrontLayout className="order-page"><h1>Order tracking unavailable</h1><p>We cannot verify your order status right now. Do not start another payment. Try refreshing later.</p><Link href="/orders">Order history</Link></StorefrontLayout>;
   }
   if(!order)notFound();
   const canPay=order.can_pay&&Boolean(user.email&&user.email_confirmed_at)&&
     process.env.CTU_PAYMENT_INITIALIZATION_ENABLED==="true"&&
     (process.env.MONNIFY_BASE_URL??"https://sandbox.monnify.com")==="https://sandbox.monnify.com";
-  return <><SiteHeader/><main className="storefront-shell order-page">
+  return <StorefrontLayout className="order-page">
     <header className="order-heading">
       <Link className="back-link" href="/orders">Order history</Link>
       <p className="eyebrow">Order {order.order_number}</p>
@@ -52,7 +51,7 @@ export default async function OrderPage({params}:{params:Promise<{orderNumber:st
       {order.items.slice(0,100).map(item=><div className="order-summary-item" key={item.id}><div><strong>{item.name}</strong><span>Quantity: {item.quantity}</span></div><strong>{money(order.currency,item.subtotal)}</strong></div>)}
       {order.items.length>100&&<p>Showing 100 items only.</p>}
       <div className="order-summary-total"><span>Total</span><strong>{money(order.currency,order.total)}</strong></div>
-      <Link className="order-secondary-action" href="/games">Browse games</Link>
+      <Link className="order-secondary-action" href="/">Browse marketplace</Link>
     </aside></div>
-  </main><div className="storefront-shell"><SiteFooter/></div></>;
+  </StorefrontLayout>;
 }

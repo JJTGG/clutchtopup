@@ -51,6 +51,14 @@ def login(c,name,next_path="/account"):
     return form(c,APP+"/auth/login?"+urlencode({"next":next_path}),"email",{"email":name+"@example.invalid","password":"fixture-password"})
 
 c=client()
+code,_,html=fetch(c,APP+"/");assert code==200 and "Your digital world" in html and "Synthetic game" in html
+assert html.count('class="category-card category-card-unavailable"')==6 and "Not available" in html
+code,_,html=fetch(c,APP+"/airtime");assert code==404 or "This page could not be found" in html
+for mode,message in [("empty","No games are currently listed."),("error","The gaming catalogue could not be loaded. Please try again later.")]:
+    assert fetch(c,BACKEND+"/fixture/catalogue-mode",json.dumps({"mode":mode}).encode(),{"Content-Type":"application/json"})[0]==200
+    for path in ["/","/games"]:
+        code,_,html=fetch(c,APP+path);assert code==200 and message in html and "Synthetic game" not in html
+assert fetch(c,BACKEND+"/fixture/catalogue-mode",b'{"mode":"normal"}',{"Content-Type":"application/json"})[0]==200
 code,_,html=fetch(c,APP+"/games/synthetic");assert code==200 and "Synthetic top-up" in html
 code,_,html=fetch(c,CHECKOUT);assert code==200 and "Sign in before creating an order" in html and 'name="idempotencyKey"' not in html
 code,url,html=login(c,"buyer","/checkout/"+PRODUCT);assert code==200 and url==CHECKOUT,(code,url)
