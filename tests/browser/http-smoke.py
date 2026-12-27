@@ -24,6 +24,22 @@ class Forms(HTMLParser):
         if tag=="form" and self.form is not None:
             self.forms.append(self.form);self.form=None
 
+class RenderedText(HTMLParser):
+    # React may insert comments between adjacent text nodes. Test the HTML
+    # text rather than relying on source-string adjacency or RSC script data.
+    def __init__(self):
+        super().__init__(); self.parts=[]; self.ignored=0
+    def handle_starttag(self,tag,attrs):
+        if tag in ("script","style"): self.ignored+=1
+    def handle_endtag(self,tag):
+        if tag in ("script","style"): self.ignored-=1
+    def handle_data(self,data):
+        if not self.ignored: self.parts.append(data)
+
+def rendered_text(html):
+    parser=RenderedText();parser.feed(html);parser.close()
+    return "".join(parser.parts)
+
 class LocalOnlyRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
         if not newurl.startswith(APP+"/") and not newurl.startswith(BACKEND+"/"):
@@ -66,7 +82,10 @@ for path,message in [
     ("/games/synthetic?q=top-up","1 top-up found"),
     ("/games/synthetic?q=unmapped","No top-ups match your search."),
 ]:
-    code,_,html=fetch(c,APP+path);assert code==200 and message in html and "Unmapped fixture product" not in html
+    code,_,html=fetch(c,APP+path)
+    assert code==200, (path,code)
+    assert message in rendered_text(html), (path,message)
+    assert "Unmapped fixture product" not in html, path
 code,_,html=fetch(c,APP+"/games/synthetic");assert code==200 and "Synthetic top-up" in html and "Unmapped fixture product" not in html
 code,_,html=fetch(c,CHECKOUT);assert code==200 and "Sign in before creating an order" in html and 'name="idempotencyKey"' not in html
 code,url,html=login(c,"buyer","/checkout/"+PRODUCT);assert code==200 and url==CHECKOUT,(code,url)
