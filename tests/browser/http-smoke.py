@@ -59,7 +59,15 @@ for mode,message in [("empty","No games are currently listed."),("error","The ga
     for path in ["/","/games"]:
         code,_,html=fetch(c,APP+path);assert code==200 and message in html and "Synthetic game" not in html
 assert fetch(c,BACKEND+"/fixture/catalogue-mode",b'{"mode":"normal"}',{"Content-Type":"application/json"})[0]==200
-code,_,html=fetch(c,APP+"/games/synthetic");assert code==200 and "Synthetic top-up" in html
+for path,message in [
+    ("/games?q=SYNTHETIC","1 game found"),
+    ("/games?q=nomatch","No games match your search."),
+    ("/games?q=one&q=two","Search could not be completed."),
+    ("/games/synthetic?q=top-up","1 top-up found"),
+    ("/games/synthetic?q=unmapped","No top-ups match your search."),
+]:
+    code,_,html=fetch(c,APP+path);assert code==200 and message in html and "Unmapped fixture product" not in html
+code,_,html=fetch(c,APP+"/games/synthetic");assert code==200 and "Synthetic top-up" in html and "Unmapped fixture product" not in html
 code,_,html=fetch(c,CHECKOUT);assert code==200 and "Sign in before creating an order" in html and 'name="idempotencyKey"' not in html
 code,url,html=login(c,"buyer","/checkout/"+PRODUCT);assert code==200 and url==CHECKOUT,(code,url)
 assert 'name="idempotencyKey"' in html

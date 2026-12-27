@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SectionHeading } from "./SectionHeading";
 import { categories } from "@/lib/catalog/categories";
 import type { MarketplaceCategory } from "@/lib/catalog/categories";
 
@@ -31,14 +32,8 @@ function CategoryCard({ category }: { category: MarketplaceCategory }) {
 export function CategoryDirectory() {
   return (
     <section className="market-section" id="services" aria-labelledby="services-heading">
-      <div className="section-heading">
-        <div>
-          <h2 id="services-heading">Explore services</h2>
-          <p className="section-description">
-            Browse the gaming catalogue. Other categories are not yet available to order.
-          </p>
-        </div>
-      </div>
+      <SectionHeading id="services-heading" title="Explore services"
+        description="Browse the gaming catalogue. Other categories are not yet available to order." />
       <ul className="category-grid">
         {categories.map((category) => (
           <CategoryCard key={category.id} category={category} />

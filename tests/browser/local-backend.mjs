@@ -20,6 +20,8 @@ const config={fields:[{key:"player",label:"Player ID",type:"number",required:tru
 const product={id:ids.product,name:"Synthetic top-up",slug:"synthetic-topup",description:"Local fixture",price:10.25,currency:"NGN",fulfillment_config:config,games:game};
 await q("insert into public.games(id,name,slug) values($1,$2,$3)",[game.id,game.name,game.slug]);
 await q("insert into public.products(id,game_id,name,slug,price,currency,fulfillment_config) values($1,$2,$3,$4,10.25,'NGN',$5)",[product.id,game.id,product.name,product.slug,JSON.stringify(config)]);
+const unmapped={...product,id:"a3000000-0000-4000-8000-000000000002",name:"Unmapped fixture product",slug:"unmapped-fixture"};
+await q("insert into public.products(id,game_id,name,slug,price,currency,fulfillment_config) values($1,$2,$3,$4,10.25,'NGN',$5)",[unmapped.id,game.id,unmapped.name,unmapped.slug,JSON.stringify(config)]);
 await q("insert into public.catalog_providers(id,slug,name) values($1,'test','Fixture')",[ids.provider]);
 await q("insert into public.product_provider_mappings(product_id,provider_id,provider_product_id,currency,provider_cost) values($1,$2,'fixture','NGN',1)",[ids.product,ids.provider]);
 const issued=new Map();
@@ -65,7 +67,14 @@ const server=createServer((req,res)=>{
     if(catalogueMode==="empty")return url.searchParams.has("slug")?json(res,406,{code:"PGRST116",message:"No game"}):json(res,200,[]);
     return json(res,200,url.searchParams.has("slug")?game:[game]);
    }
-   if(path==="/rest/v1/products")return json(res,200,url.searchParams.has("id")?product:[product]);
+   if(path==="/rest/v1/products"){
+    const products=[product,unmapped];
+    if(url.searchParams.has("id")){
+      const match=products.find(p=>url.searchParams.get("id")==="eq."+p.id);
+      return match?json(res,200,match):json(res,406,{code:"PGRST116",message:"No product"});
+    }
+    return json(res,200,products);
+   }
    if(path==="/rest/v1/user_roles"&&token==="synthetic-local-service"){
     return json(res,200,url.searchParams.get("user_id")==="eq."+ids.admin?[{roles:{name:"admin"}}]:[]);
    }

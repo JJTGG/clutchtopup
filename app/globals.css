@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
 
-  --background: #08090b;
-  --surface: #101216;
+  --background: #0b0c0e;
+  --surface: #121418;
   --surface-2: #15181d;
   --surface-3: #1b1f25;
 
@@ -13,7 +13,7 @@
   --border: #242830;
   --border-strong: #343941;
 
-  --accent: #b7f34a;
+  --accent: #b8f34a;
   --accent-dark: #8fc52e;
 
   --success: #63d391;
@@ -1711,4 +1711,32 @@ button {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+/* Catalogue discovery: shared native GET form and consistent result states. */
+.market-search { margin-top: 24px; }
+.catalogue-search { display: grid; gap: 10px; margin: 0 0 24px; }
+.catalogue-search label { font-size: 0.875rem; font-weight: 700; color: var(--foreground); }
+.catalogue-search-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.catalogue-search input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  font-size: 1rem;
+  border: 1px solid #606a79;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--foreground);
+}
+.catalogue-search input::placeholder { color: var(--muted); }
+.catalogue-search input[aria-invalid="true"] { border-color: var(--danger); }
+.catalogue-search button { border: 0; }
+.catalogue-query-error { color: var(--danger); margin: 0; font-size: 0.875rem; line-height: 1.5; }
+.catalogue-result-count { color: var(--secondary); font-size: 0.875rem; margin: 0 0 16px; }
+.catalogue-state { display: grid; justify-items: start; gap: 16px; }
+.catalogue-state p { margin: 0; }
+@media (max-width: 440px) {
+  .catalogue-search input { flex-basis: 100%; }
+  .catalogue-search button, .catalogue-search .secondary-action { flex: 1 1 auto; }
 }
