@@ -1740,3 +1740,26 @@ button {
   .catalogue-search input { flex-basis: 100%; }
   .catalogue-search button, .catalogue-search .secondary-action { flex: 1 1 auto; }
 }
+
+/* Purchase review: preserve the exact quote and keep recipient details local. */
+.checkout-review h2, .checkout-summary h2 { margin: 0; font-size: 22px; letter-spacing: -0.04em; }
+.checkout-review-list { display: grid; gap: 0; margin: 20px 0 0; }
+.checkout-review-list > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.checkout-review-list dt { color: var(--secondary); font-size: 14px; }
+.checkout-review-list dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; font-weight: 600; white-space: pre-wrap; }
+.checkout-review-price { margin-top: 24px; }
+.checkout-review-total dd { color: var(--accent); font-size: 1.35rem; }
+.checkout-review .checkout-submit { align-items: center; margin-top: 20px; }
+.checkout-review .checkout-submit p { margin: 0; max-width: 24ch; color: var(--secondary); font-size: 13px; }
+.checkout-error p { margin: 8px 0 0; }
+.checkout-error a { text-decoration: underline; }
+.purchase-timeline { list-style: none; padding: 0; }
+.order-message h2 { font-size: 16px; margin: 0; }
+.order-message.error h2 { color: var(--danger); }
+.order-heading .secondary-action { margin-top: 14px; }
+@media (max-width: 440px) {
+  .checkout-review-list > div { grid-template-columns: minmax(0,1fr); }
+  .checkout-review-list dd { text-align: left; }
+  .checkout-review .checkout-submit { flex-direction: column; align-items: stretch; }
+  .checkout-review .checkout-submit p { max-width: none; }
+}

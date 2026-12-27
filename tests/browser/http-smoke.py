@@ -90,10 +90,17 @@ code,_,html=fetch(c,APP+"/games/synthetic");assert code==200 and "Synthetic top-
 code,_,html=fetch(c,CHECKOUT);assert code==200 and "Sign in before creating an order" in html and 'name="idempotencyKey"' not in html
 code,url,html=login(c,"buyer","/checkout/"+PRODUCT);assert code==200 and url==CHECKOUT,(code,url)
 assert 'name="idempotencyKey"' in html
+assert "Review your order" in rendered_text(html) and "Creating an order does not take payment." in rendered_text(html)
+code,_,html=form(c,CHECKOUT,"idempotencyKey",{"player":"000123","quantity":"0"})
+assert code==200 and "Invalid quantity." in rendered_text(html),code
+assert json.loads(fetch(c,BACKEND+"/fixture/counts")[2])=={"orders":0,"payments":0,"dispatches":0}
 code,url,html=form(c,CHECKOUT,"idempotencyKey",{"player":"000123","quantity":"3"})
 assert code==200 and url.startswith(APP+"/orders/"),(code,url,html[:200])
 order_url=url
 assert "Awaiting payment" in html and "Checkout unavailable" in html and "NGN 30.75" in html
+code,_,html=fetch(c,order_url+"?payment=success&status=paid")
+assert code==200 and "Awaiting payment" in rendered_text(html) and "Refresh order status" in rendered_text(html)
+assert "Pay now" not in rendered_text(html) and "000123" not in html
 code,_,html=fetch(c,APP+"/orders");assert code==200 and order_url.rsplit("/",1)[1] in html
 other=client();code,url,_=login(other,"other");assert code==200 and url==APP+"/account"
 code,_,html=fetch(other,order_url);assert code==404 or "This page could not be found" in html

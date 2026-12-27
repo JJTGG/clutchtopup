@@ -151,17 +151,52 @@ with sync_playwright() as p:
     login(page, "buyer")
     page.wait_for_url(CHECKOUT)
     expect(page.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Account")).to_be_visible()
+    expect(page.get_by_role("heading",name="Review your order")).to_be_visible()
+    review=page.get_by_role("region",name="Review your order")
+    expect(review.get_by_text("Not entered",exact=True)).to_be_visible()
+    # Bypass browser validation to prove the RPC still rejects an invalid
+    # recipient and the mounted form retains its original idempotency key.
+    key=page.locator('input[name="idempotencyKey"]').input_value()
+    page.get_by_label("Player ID").evaluate("(el) => el.removeAttribute('pattern')")
+    page.get_by_label("Player ID").fill("bad")
+    page.get_by_role("button",name="Create order").click()
+    expect(review.get_by_role("alert")).to_contain_text("Invalid checkout information.")
+    expect(page.get_by_label("Player ID")).to_have_value("bad")
+    expect(page.locator('input[name="idempotencyKey"]')).to_have_value(key)
+    assert page.request.get(BACKEND+"/fixture/counts").json()=={"orders":0,"payments":0,"dispatches":0}
     page.get_by_label("Player ID").fill("000123")
+    expect(review.get_by_text("000123",exact=True)).to_be_visible()
+    assert "000123" not in page.url
     page.get_by_label("Quantity").fill("0")
     expect(page.get_by_role("button", name="Create order")).to_be_disabled()
     page.get_by_label("Quantity").fill("3")
-    expect(page.get_by_text("NGN 30.75",exact=True)).to_be_visible()
+    expect(review.get_by_text("NGN 30.75",exact=True)).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(review.get_by_text("000123",exact=True)).to_be_visible()
+        expect(review.get_by_text("NGN 30.75",exact=True)).to_be_visible()
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"checkout-{width}.png"),full_page=True)
+    page.set_viewport_size({"width":390,"height":844})
     page.get_by_role("button", name="Create order").click()
     page.wait_for_url(APP+"/orders/**")
     order_url=page.url
     expect(page.get_by_role("heading",name="Awaiting payment")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     expect(page.get_by_text("Checkout unavailable")).to_be_visible()
+    expect(page.get_by_role("button",name="Pay now")).to_have_count(0)
+    expect(page.get_by_text("Waiting for payment",exact=True)).to_be_visible()
+    expect(page.get_by_text("000123",exact=True)).to_have_count(0)
+    # A browser-supplied query parameter cannot confer payment confirmation.
+    page.goto(order_url+"?payment=success&status=paid")
+    expect(page.get_by_role("heading",name="Awaiting payment")).to_be_visible()
+    expect(page.get_by_role("button",name="Pay now")).to_have_count(0)
+    page.get_by_role("link",name="Refresh order status").click()
+    page.wait_for_url(order_url)
+    expect(page.get_by_role("heading",name="Awaiting payment")).to_be_visible()
+    if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+        page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],"order-390.png"),full_page=True)
     expect(page.locator(".order-summary-total").get_by_text("NGN 30.75",exact=True)).to_be_visible()
     page.get_by_role("main").get_by_role("link", name="Order history",exact=True).click()
     expect(page.get_by_role("heading",name="Order history")).to_be_visible()

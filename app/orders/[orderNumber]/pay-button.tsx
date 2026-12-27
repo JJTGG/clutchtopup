@@ -28,7 +28,7 @@ export default function PayButton({
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending||Boolean(state?.error)}
       >
         {pending
           ? "Preparing payment..."
@@ -37,7 +37,7 @@ export default function PayButton({
 
       {state?.error && (
         <p role="alert">
-          {state.error}
+          {state.error} Refresh the order status before attempting payment again.
         </p>
       )}
     </form>

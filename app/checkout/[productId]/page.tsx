@@ -48,8 +48,7 @@ export default async function CheckoutPage({
           <h1>Prepare your top-up.</h1>
 
           <p className="lead">
-            Enter the player information required to deliver this
-            purchase.
+            Enter and review the recipient details for this product. You will review the stored order total before making a separate payment.
           </p>
         </div>
 
@@ -58,7 +57,7 @@ export default async function CheckoutPage({
             <div className="checkout-section">
               <div className="checkout-section-heading">
                 <div>
-                  <p className="eyebrow">01 / PRODUCT</p>
+                  <p className="eyebrow">PRODUCT</p>
                   <h2>{product.name}</h2>
                 </div>
 
@@ -74,7 +73,7 @@ export default async function CheckoutPage({
               )}
             </div>
 
-            {eligible?<CheckoutForm productId={product.id} config={config} price={price}
+            {eligible?<CheckoutForm key={product.id} productId={product.id} config={config} price={price}
               currency={product.currency} idempotencyKey={randomUUID()}/>:<section className="checkout-section">
               <h2>Sign in before creating an order</h2>
               <p>A permanent account with a verified email is required to track your order and pay securely.</p>
@@ -83,7 +82,7 @@ export default async function CheckoutPage({
           </section>
 
           <aside className="checkout-summary">
-            <p className="eyebrow">ORDER SUMMARY</p>
+            <h2>Product details</h2>
 
             <div className="checkout-summary-product">
               <span>{game.name}</span>
@@ -91,13 +90,13 @@ export default async function CheckoutPage({
             </div>
 
             <div className="checkout-summary-row">
-              <span>Price</span>
+              <span>Unit price</span>
               <strong>
                 {money(product.currency,price)}
               </strong>
             </div>
 
-            <p>Final total is shown in the checkout form, subject to the current catalog price when the order is created.</p>
+            <p>The estimated total updates in the review section. The final amount is determined when the order is created.</p>
 
             <p className="checkout-summary-note">
               Your order will be created before payment. Payment

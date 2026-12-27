@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useActionState } from "react";
 
 import { submitOrder } from "@/app/actions/orders";
@@ -28,11 +28,22 @@ export function CheckoutForm({
   );
 
   const [quantity, setQuantity] = useState("1");
+  const [requestKey] = useState(idempotencyKey);
+  const [previewReady,setPreviewReady] = useState(false);
+  useEffect(()=>setPreviewReady(true),[]);
+  // Keep entered values only in this mounted form. Never persist recipient
+  // data in a URL, storage, analytics, or action metadata.
+  const [recipient, setRecipient] = useState<Record<string,string>>(() =>
+    Object.fromEntries(config.fields.map(field => [field.key,""])));
+  const [region, setRegion] = useState("");
+  function updateRecipient(key:string,value:string) {
+    setRecipient(previous => ({...previous,[key]:value}));
+  }
   let total:string|null=null;
   try {if(/^[1-9][0-9]{0,2}$/.test(quantity)) total=quoteTotal(price,Number(quantity));}catch{}
 
   return (
-    <form action={formAction} className="checkout-form">
+    <form action={formAction} className="checkout-form" aria-busy={pending}>
       <input
         type="hidden"
         name="productId"
@@ -42,14 +53,13 @@ export function CheckoutForm({
       <input
         type="hidden"
         name="idempotencyKey"
-        value={idempotencyKey}
+        value={requestKey}
       />
 
       <section className="checkout-section">
         <div className="checkout-section-heading">
           <div>
-            <p className="eyebrow">02 / PLAYER INFORMATION</p>
-            <h2>Where should we send it?</h2>
+            <h2>Recipient details</h2>
           </div>
         </div>
 
@@ -69,11 +79,13 @@ export function CheckoutForm({
               {field.type === "select" ? (
                 <select
                   name={field.key}
-                  defaultValue=""
+                  value={recipient[field.key]}
+                  onChange={event=>updateRecipient(field.key,event.target.value)}
+                  disabled={pending}
                   required={field.required}
                 >
-                  <option value="" disabled>
-                    {field.placeholder ?? "Select an option"}
+                  <option value="" disabled={field.required}>
+                    {field.required ? field.placeholder ?? "Select an option" : "Not provided"}
                   </option>
 
                   {(field.options ?? []).map((option) => (
@@ -86,6 +98,10 @@ export function CheckoutForm({
                 <input
                   name={field.key}
                   type="text"
+                  value={recipient[field.key]}
+                  onChange={event=>updateRecipient(field.key,event.target.value)}
+                  readOnly={pending}
+                  autoComplete="off"
                   placeholder={field.placeholder}
                   required={field.required}
                   maxLength={field.type==="number"?64:1024}
@@ -111,6 +127,11 @@ export function CheckoutForm({
                 name="region"
                 type="text"
                 placeholder="Enter the required region"
+                maxLength={1024}
+                value={region}
+                onChange={event=>setRegion(event.target.value)}
+                readOnly={pending}
+                autoComplete="off"
                 required
               />
             </label>
@@ -118,17 +139,14 @@ export function CheckoutForm({
         </div>
 
         <p className="checkout-helper">
-          Double-check your Player ID and other details before
-          continuing. Incorrect player information can prevent
-          successful delivery.
+          Enter only the details required by this product. Incorrect recipient information can prevent successful delivery.
         </p>
       </section>
 
       <section className="checkout-section">
         <div className="checkout-section-heading">
           <div>
-            <p className="eyebrow">03 / QUANTITY</p>
-            <h2>How many?</h2>
+            <h2>Quantity</h2>
           </div>
         </div>
 
@@ -142,6 +160,7 @@ export function CheckoutForm({
             max={MAX_ORDER_QUANTITY}
             step="1"
             value={quantity}
+            readOnly={pending}
             onChange={(event) => {
               setQuantity(event.target.value);
             }}
@@ -150,27 +169,33 @@ export function CheckoutForm({
         </label>
       </section>
 
-      {state?.error && (
-        <p className="checkout-error" role="alert">
-          {state.error}
-        </p>
-      )}
-
-      <div className="checkout-submit">
-        <div>
-          <span className="eyebrow">TOTAL</span>
-
-          <strong>
-            {total===null?"Unavailable":money(currency,total)}
-          </strong>
+      <section className="checkout-section checkout-review" aria-labelledby="checkout-review-heading">
+        <h2 id="checkout-review-heading">Review your order</h2>
+        <p className="checkout-helper">Check the recipient and quantity carefully before creating the order.</p>
+        {previewReady?<><dl className="checkout-review-list" aria-label="Recipient details to review">
+          {config.fields.map(field=>(
+            <div key={field.key}><dt>{field.label}</dt><dd>{recipient[field.key]|| (field.required?"Not entered":"Not provided")}</dd></div>
+          ))}
+          {config.regionRequired&&<div><dt>Region</dt><dd>{region||"Not entered"}</dd></div>}
+          {config.fields.length===0&&!config.regionRequired&&<div><dt>Recipient</dt><dd>No recipient details required</dd></div>}
+        </dl>
+        <dl className="checkout-review-list checkout-review-price" aria-label="Estimated order amount">
+          <div><dt>Unit price</dt><dd>{money(currency,price)}</dd></div>
+          <div><dt>Quantity</dt><dd>{total===null?"Invalid quantity or total":quantity}</dd></div>
+          <div className="checkout-review-total"><dt>Estimated total</dt><dd aria-live="polite">{total===null?"Unavailable":money(currency,total)}</dd></div>
+        </dl></>:<p className="checkout-helper">Live preview requires JavaScript. Review the entered fields above and the stored order amount before paying.</p>}
+        <p className="checkout-helper">The server determines the final order amount using the current catalogue. Review the stored total on the order page before paying.</p>
+        {state?.error && <div className="checkout-error" role="alert">
+          <strong>{state.error}</strong>
+          <p>If you are unsure whether an order was created, check your <a href="/orders">order history</a> before changing the details or starting another checkout.</p>
+        </div>}
+        <div className="checkout-submit">
+          <p>Creating an order does not take payment.</p>
+          <button type="submit" disabled={pending||total===null}>
+            {pending?"Creating order...":"Create order"}
+          </button>
         </div>
-
-        <button type="submit" disabled={pending||total===null}>
-          {pending
-            ? "Creating order..."
-            : "Create order"}
-        </button>
-      </div>
+      </section>
     </form>
   );
 }
