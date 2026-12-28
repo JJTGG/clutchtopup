@@ -16,14 +16,14 @@ export default async function OrderPage({params}:{params:Promise<{orderNumber:st
   if(error||!user||user.is_anonymous)notFound();
   let order;
   try{order=await customerOrder(orderNumber);}catch{
-    return <StorefrontLayout className="order-page"><h1>Order tracking unavailable</h1><p>We cannot verify your order status right now. Do not start another payment. Try refreshing later.</p><Link href="/orders">Order history</Link></StorefrontLayout>;
+    return <StorefrontLayout className="order-page" current="orders"><h1>Order tracking unavailable</h1><p>We cannot verify your order status right now. Do not start another payment. Try refreshing later.</p><Link href="/orders">Order history</Link></StorefrontLayout>;
   }
   if(!order)notFound();
   const checkoutEnabled=Boolean(user.email&&user.email_confirmed_at)&&
     process.env.CTU_PAYMENT_INITIALIZATION_ENABLED==="true"&&
     (process.env.MONNIFY_BASE_URL??"https://sandbox.monnify.com")==="https://sandbox.monnify.com";
   const view=purchaseView(order,checkoutEnabled);
-  return <StorefrontLayout className="order-page">
+  return <StorefrontLayout className="order-page" current="orders">
     <header className="order-heading">
       <Link className="back-link" href="/orders">Order history</Link>
       <p className="eyebrow">Order {order.order_number}</p>
@@ -44,7 +44,7 @@ export default async function OrderPage({params}:{params:Promise<{orderNumber:st
         <section className={"order-message "+(view.notice.tone==="review"?"error":"")} aria-label="Payment and delivery guidance"><h2>{view.notice.title}</h2><span>{view.notice.detail}</span></section>}
       <section className="order-status-card"><h2>Transaction records</h2>
         {order.transactions.length===0?<p>No transaction records yet.</p>:<ul className="lifecycle-list">{order.transactions.slice(0,50).map(t=>
-          <li key={t.id}><div><strong>{t.type} · {t.status}</strong><span>{new Date(t.created_at).toISOString().slice(0,10)}</span></div><strong>{money(t.currency,t.amount)}</strong></li>)}</ul>}
+          <li key={t.id}><div><strong>{t.type} · {t.status}</strong><time dateTime={t.created_at}>{new Date(t.created_at).toISOString().slice(0,10)} UTC</time></div><div className="customer-transaction-amount"><span>Recorded amount</span><strong>{money(t.currency,t.amount)}</strong></div></li>)}</ul>}
         {order.transactions.length>50&&<p>Showing the latest 50 records only.</p>}
         <p className="lifecycle-note">Recorded transactions are not proof of bank settlement or a completed refund.</p>
       </section>

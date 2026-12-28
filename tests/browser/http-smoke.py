@@ -102,7 +102,18 @@ code,_,html=fetch(c,order_url+"?payment=success&status=paid")
 assert code==200 and "Awaiting payment" in rendered_text(html) and "Refresh order status" in rendered_text(html)
 assert "Pay now" not in rendered_text(html) and "000123" not in html
 code,_,html=fetch(c,APP+"/orders");assert code==200 and order_url.rsplit("/",1)[1] in html
-other=client();code,url,_=login(other,"other");assert code==200 and url==APP+"/account"
+order_number=order_url.rsplit("/",1)[1]
+code,_,html=fetch(c,APP+"/account");assert code==200 and order_number in html and "buyer@example.invalid" in html and "Recent orders" in html
+assert "000123" not in html
+code,_,html=fetch(c,APP+"/orders?at=bad&id=bad");assert code==200 and "This order history link is invalid." in rendered_text(html) and order_number not in html
+assert fetch(c,BACKEND+"/fixture/account-mode",b'{"mode":"history_error"}',{"Content-Type":"application/json"})[0]==200
+try:
+    code,_,html=fetch(c,APP+"/account");assert code==200 and "Recent orders could not be loaded." in rendered_text(html) and "No orders yet." not in rendered_text(html)
+    code,_,html=fetch(c,APP+"/orders");assert code==200 and "Order history unavailable. Try again later." in rendered_text(html)
+finally:
+    assert fetch(c,BACKEND+"/fixture/account-mode",b'{"mode":"normal"}',{"Content-Type":"application/json"})[0]==200
+other=client();code,url,html=login(other,"other");assert code==200 and url==APP+"/account"
+assert "No orders yet." in rendered_text(html) and order_number not in html
 code,_,html=fetch(other,order_url);assert code==404 or "This page could not be found" in html
 code,url,_=fetch(other,APP+"/admin/operations");assert code==200 and url==APP+"/account?error=forbidden",(code,url)
 admin=client();code,url,_=login(admin,"admin","https://example.invalid");assert code==200 and url==APP+"/account"

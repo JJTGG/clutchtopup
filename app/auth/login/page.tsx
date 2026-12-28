@@ -25,7 +25,9 @@ export default async function LoginPage({
           <p className="notice">Check your email for verification instructions before logging in.</p>
         )}
 
-        {params.error && (
+        {params.error === "logout_failed" ? (
+          <p role="alert" className="error">We could not confirm sign-out. Session revocation may have failed. Check your account before leaving a shared device.</p>
+        ) : params.error && (
           <p className="error">Unable to log in. Check your details.</p>
         )}
 

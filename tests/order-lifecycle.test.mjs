@@ -26,3 +26,12 @@ test("acknowledgement only accepts bounded exact revision and rejects duplicate 
  form.append("id",id);assert.throws(()=>parseAck(form));
  assert.throws(()=>parseCase({case_id:id,state:"review",updated_at:at,order_number:null,provider_reference:null,reason:"unknown",acknowledged:"true"}));
 });
+
+test("contradictory states have the same conservative status in history and detail",()=>{
+ for(const o of [
+  {...detail,delivery_state:"delivered"},
+  {...detail,delivery_state:"processing"},
+  {...detail,payment_state:"confirmed",delivery_state:"waiting"}
+ ])assert.equal(statusLabel(o),"Needs attention");
+ assert.equal(statusLabel({...detail,payment_state:"confirmed",delivery_state:"not_started"}),"Payment confirmed — awaiting delivery");
+});

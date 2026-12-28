@@ -53,7 +53,11 @@ export async function signup(formData: FormData) {
 export async function logout() {
   const supabase = await createClient();
 
-  await supabase.auth.signOut();
+  // The SDK may clear local cookies even if remote revocation fails.
+  let failed=false;
+  try { const {error}=await supabase.auth.signOut(); failed=Boolean(error); }
+  catch { failed=true; }
+  if(failed)redirect("/auth/login?error=logout_failed");
 
   redirect("/auth/login");
 }

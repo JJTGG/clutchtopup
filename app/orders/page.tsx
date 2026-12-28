@@ -1,23 +1,45 @@
 import { StorefrontLayout } from "@/components/storefront/StorefrontLayout";
+import { CustomerOrderList } from "@/components/storefront/CustomerOrderList";
 import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {customerHistory} from "@/lib/orders/lifecycle";
-import {money,statusLabel} from "@/lib/orders/lifecycle-contract";
+import {parseCursor} from "@/lib/orders/lifecycle-contract";
+
 export const dynamic="force-dynamic";
+
 export default async function OrdersPage({searchParams}:{searchParams:Promise<{at?:string|string[];id?:string|string[]}>}){
   const client=await createClient();
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user||user.is_anonymous)redirect("/auth/login");
   const {at,id}=await searchParams;
-  let rows;
-  try{rows=await customerHistory(at,id);}catch{
-    return <StorefrontLayout className="order-page" current="orders"><h1>Order history unavailable</h1><p>Unable to load verified order records.</p><Link href="/orders">Reload history</Link></StorefrontLayout>;
+  let invalid=false;
+  try{parseCursor(at,id);}catch{invalid=true;}
+  let rows:Awaited<ReturnType<typeof customerHistory>>|null=null;
+  if(!invalid){
+    try{rows=await customerHistory(at,id);}catch{/* Fail closed, not empty. */}
   }
-  const visible=rows.slice(0,25),last=visible.at(-1);
-  return <StorefrontLayout className="order-page" current="orders"><header className="order-heading"><h1>Order history</h1><p className="lead">Track your orders and payment records.</p></header>
-    <section className="order-status-card">
-      {visible.length===0?<p>No orders on this page.</p>:<ul className="lifecycle-list">{visible.map(o=><li key={o.id}><div><Link href={"/orders/"+encodeURIComponent(o.order_number)}><strong>{o.order_number}</strong></Link><span>{new Date(o.created_at).toISOString().slice(0,10)} · {statusLabel(o)}</span></div><strong>{money(o.currency,o.total)}</strong></li>)}</ul>}
-      <nav className="lifecycle-nav" aria-label="Order history pages">{id&&<Link href="/orders">Newest orders</Link>}{rows.length>25&&last&&<Link href={"/orders?"+new URLSearchParams({at:last.created_at,id:last.id})}>Older orders</Link>}</nav>
-    </section></StorefrontLayout>;
+  const visible=rows?.slice(0,25)??[],last=visible.at(-1);
+  return (
+    <StorefrontLayout className="customer-dashboard" current="orders">
+      <header className="customer-heading">
+        <div><h1>Order history</h1><p>Review your orders, payment status and delivery records.</p></div>
+        <Link href="/account" className="secondary-action">My account</Link>
+      </header>
+      <section className="customer-panel" aria-labelledby="orders-heading">
+        <div className="customer-panel-heading">
+          <div><h2 id="orders-heading">{id&&!invalid?"Older orders":"Your orders"}</h2><p>Open an order number to see its transaction records.</p></div>
+          {rows!==null&&<span className="customer-note">{visible.length} {visible.length===1?"order":"orders"} on this page</span>}
+        </div>
+        {invalid?<div className="customer-empty"><p>This order history link is invalid.</p><Link className="secondary-action" href="/orders">Newest orders</Link></div>:
+          rows===null?<div className="customer-empty"><p>Order history unavailable. Try again later.</p><Link className="secondary-action" href="/orders">Reload history</Link></div>:
+          visible.length===0?<div className="customer-empty"><p>No orders on this page.</p>{!id&&<Link href="/" className="secondary-action">Browse marketplace</Link>}</div>:
+          <CustomerOrderList orders={visible}/>}
+        {rows!==null&&(id||rows.length>25)&&<nav className="customer-history-nav" aria-label="Order history pages">
+          {id&&<Link className="secondary-action" href="/orders">Newest orders</Link>}
+          {rows.length>25&&last&&<Link className="secondary-action" href={"/orders?"+new URLSearchParams({at:last.created_at,id:last.id})}>Older orders</Link>}
+        </nav>}
+      </section>
+    </StorefrontLayout>
+  );
 }

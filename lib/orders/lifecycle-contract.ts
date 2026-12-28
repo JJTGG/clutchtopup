@@ -75,7 +75,8 @@ export function parseAck(form:FormData) {
   return {p_kind:kind as CaseKind,p_case_id:id,p_state:state,p_observed_at:at};
 }
 export function statusLabel(o:OrderSummary) {
-  if(o.review_required||o.payment_state==="legacy"||o.delivery_state==="legacy"||o.payment_state==="review"||o.delivery_state==="review")return "Needs attention";
+  if(o.review_required||o.payment_state==="legacy"||o.delivery_state==="legacy"||o.payment_state==="review"||o.delivery_state==="review"||
+     (o.payment_state==="confirmed"?o.delivery_state==="waiting":o.delivery_state!=="waiting"))return "Needs attention";
   if(o.payment_state==="confirmed"&&o.delivery_state==="delivered")return "Delivered";
   if(o.payment_state==="confirmed")return o.delivery_state==="processing"?"Delivery in progress":"Payment confirmed — awaiting delivery";
   if(o.payment_state==="verification_pending")return "Payment verification pending";

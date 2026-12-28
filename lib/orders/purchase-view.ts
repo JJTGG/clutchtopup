@@ -5,8 +5,7 @@ import { deliveryLabels, paymentLabels, statusLabel, type OrderDetail } from "./
 type Tone = "complete" | "active" | "waiting" | "failed";
 type Notice = { title: string; detail: string; tone: "normal" | "review" };
 export function purchaseView(order: OrderDetail, checkoutEnabled: boolean) {
-  const attention = statusLabel(order)==="Needs attention" ||
-    (order.payment_state==="confirmed" ? order.delivery_state==="waiting" : order.delivery_state!=="waiting");
+  const attention = statusLabel(order)==="Needs attention";
   const paymentComplete = !attention && order.payment_state==="confirmed";
   const delivered = paymentComplete && order.delivery_state==="delivered";
   const canPay = !attention && checkoutEnabled && order.can_pay &&

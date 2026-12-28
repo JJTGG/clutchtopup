@@ -200,7 +200,62 @@ with sync_playwright() as p:
     expect(page.locator(".order-summary-total").get_by_text("NGN 30.75",exact=True)).to_be_visible()
     page.get_by_role("main").get_by_role("link", name="Order history",exact=True).click()
     expect(page.get_by_role("heading",name="Order history")).to_be_visible()
-    expect(page.get_by_text(order_url.rsplit("/",1)[1])).to_be_visible()
+    order_number=order_url.rsplit("/",1)[1]
+    expect(page.get_by_role("link",name=order_number)).to_be_visible()
+    expect(page.get_by_text("1 order on this page")).to_be_visible()
+    expect(page.get_by_text("Order total",exact=True)).to_be_visible()
+    page.get_by_role("link",name="My account").click()
+    page.wait_for_url(APP+"/account")
+    expect(page.get_by_role("heading",name="My account")).to_be_visible()
+    expect(page.get_by_text("buyer@example.invalid",exact=True)).to_be_visible()
+    expect(page.get_by_text("Verified",exact=True)).to_be_visible()
+    recent=page.get_by_role("region",name="Recent orders")
+    expect(recent.get_by_role("link",name=order_number)).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(recent.get_by_role("link",name=order_number)).to_be_visible()
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"account-{width}.png"),full_page=True)
+    page.set_viewport_size({"width":390,"height":844})
+    page.goto(APP+"/orders?at=bad&id=bad")
+    expect(page.get_by_text("This order history link is invalid.")).to_be_visible()
+    expect(page.get_by_role("link",name=order_number)).to_have_count(0)
+    page.goto(APP+"/orders?at=2020-01-01T00%3A00%3A00Z&id=a1000000-0000-4000-8000-000000000001")
+    expect(page.get_by_text("No orders on this page.")).to_be_visible()
+    page.get_by_role("link",name="Newest orders").click()
+    expect(page.get_by_role("link",name=order_number)).to_be_visible()
+    assert page.request.post(BACKEND+"/fixture/account-mode",data={"mode":"history_error"}).ok
+    try:
+        page.goto(APP+"/account")
+        expect(page.get_by_text("Recent orders could not be loaded.")).to_be_visible()
+        expect(page.get_by_text("No orders yet.")).to_have_count(0)
+        expect(page.get_by_role("link",name=order_number)).to_have_count(0)
+        page.goto(APP+"/orders")
+        expect(page.get_by_text("Order history unavailable. Try again later.")).to_be_visible()
+        expect(page.get_by_text("No orders on this page.")).to_have_count(0)
+    finally:
+        assert page.request.post(BACKEND+"/fixture/account-mode",data={"mode":"normal"}).ok
+    page.goto(APP+"/account")
+    expect(page.get_by_role("link",name=order_number)).to_be_visible()
+    assert page.request.post(BACKEND+"/fixture/account-mode",data={"mode":"logout_error"}).ok
+    try:
+        page.get_by_role("button",name="Log out").click()
+        page.wait_for_url(APP+"/auth/login?error=logout_failed")
+        expect(page.get_by_text("We could not confirm sign-out.",exact=False)).to_be_visible()
+    finally:
+        assert page.request.post(BACKEND+"/fixture/account-mode",data={"mode":"normal"}).ok
+    # SDK clears local cookies even when remote sign-out fails.
+    page.goto(APP+"/account")
+    page.wait_for_url(APP+"/auth/login")
+    login(page,"buyer")
+    page.wait_for_url(APP+"/account")
+    page.get_by_role("button",name="Log out").click()
+    page.wait_for_url(APP+"/auth/login")
+    page.goto(APP+"/account")
+    page.wait_for_url(APP+"/auth/login")
+    page.goto(APP+"/orders")
+    page.wait_for_url(APP+"/auth/login")
     assert not errors, errors
     ctx.close()
     ctx,page=page_for(browser)
@@ -208,6 +263,9 @@ with sync_playwright() as p:
     page.goto(APP+"/auth/login")
     login(page,"other")
     page.wait_for_url(APP+"/account")
+    expect(page.get_by_text("other@example.invalid",exact=True)).to_be_visible()
+    expect(page.get_by_text("No orders yet.")).to_be_visible()
+    expect(page.get_by_role("link",name=order_number)).to_have_count(0)
     page.goto(APP+"/orders")
     expect(page.get_by_text("No orders on this page.")).to_be_visible()
     page.goto(order_url)
@@ -220,6 +278,8 @@ with sync_playwright() as p:
     page.goto(APP+"/auth/login?next=https://example.invalid")
     login(page,"admin")
     page.wait_for_url(APP+"/account")
+    expect(page.get_by_text("No orders yet.")).to_be_visible()
+    expect(page.get_by_role("link",name=order_number)).to_have_count(0)
     page.goto(APP+"/admin/operations")
     expect(page.get_by_role("heading",name="Operations review")).to_be_visible()
     expect(page.get_by_text("No cases on this page.")).to_be_visible()

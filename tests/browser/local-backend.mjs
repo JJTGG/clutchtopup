@@ -44,6 +44,7 @@ const rpc={
 };
 let queue=Promise.resolve();
 let catalogueMode="normal";
+let accountMode="normal";
 const server=createServer((req,res)=>{
  queue=queue.catch(()=>{}).then(async()=>{
   const url=new URL(req.url,"http://127.0.0.1:"+port),path=url.pathname,token=req.headers.authorization?.replace(/^Bearer /,""),actor=issued.get(token);
@@ -53,7 +54,16 @@ const server=createServer((req,res)=>{
     return u&&v.password==="fixture-password"?json(res,200,issue(u)):json(res,400,{code:"invalid_credentials",msg:"Invalid login"});
    }
    if(path==="/auth/v1/user")return actor?json(res,200,actor):json(res,401,{code:"bad_jwt",msg:"No fixture session"});
-   if(path==="/auth/v1/logout")return json(res,200,{});
+   if(path==="/auth/v1/logout"){
+    if(accountMode==="logout_error")return json(res,400,{code:"fixture_error",msg:"Synthetic sign-out failure"});
+    return json(res,200,{});
+   }
+   if(path==="/fixture/account-mode"&&req.method==="POST"){
+    const v=await body(req);
+    if(!["normal","history_error","logout_error"].includes(v.mode))return json(res,400,{message:"Invalid fixture mode"});
+    accountMode=v.mode;
+    return json(res,200,{mode:accountMode});
+   }
    // Test-only switch for verifying empty and unavailable catalogues; the
    // server is loopback-only and all records are synthetic.
    if(path==="/fixture/catalogue-mode"&&req.method==="POST"){
@@ -81,6 +91,7 @@ const server=createServer((req,res)=>{
    if(path.startsWith("/rest/v1/rpc/")&&req.method==="POST"){
     const name=path.slice("/rest/v1/rpc/".length),def=Object.hasOwn(rpc,name)?rpc[name]:null;
     if(!def)return json(res,404,{code:"PGRST202",message:"Unknown fixture RPC"});
+    if(name==="customer_orders_v1"&&accountMode==="history_error")return json(res,503,{message:"Synthetic history unavailable"});
     const v=await body(req);
     await db.exec("RESET ROLE");
     await q("select set_config('request.jwt.claim.sub',$1,false)",[actor?.id??""]);
