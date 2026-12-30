@@ -132,4 +132,38 @@ export async function exerciseOperations(db,run=async(n,fn)=>{await fn();console
    const next=(await q("select * from public.customer_orders_v1($1,$2)",[last.created_at,last.id])).rows;
    assert.equal(next.length,3);assert.equal(next.some(x=>rows.slice(0,25).some(r=>r.id===x.id)),false);
  });
+ await run("admin inspection is role-bound, minimized, exact and read-only",async()=>{
+   const o=await create(a),paid=await create(a);const pp=await confirm(paid);
+   await user(a);
+   await assert.rejects(()=>q("select * from public.admin_orders_v1(null,null,null)"),e=>e.code==="42501");
+   await assert.rejects(()=>q("select public.admin_order_v1($1)",[o.order_number]),e=>e.code==="42501");
+   await assert.rejects(()=>q("select private.admin_order_v1($1)",[o.order_number]),e=>e.code==="42501");
+   await service();await assert.rejects(()=>q("select public.admin_order_v1($1)",[o.order_number]),e=>e.code==="42501");
+   await user(admin);
+   await q("select set_config('request.jwt.claim.is_anonymous','true',false)");
+   await assert.rejects(()=>q("select public.admin_order_v1($1)",[o.order_number]),e=>e.code==="42501");
+   await q("select set_config('request.jwt.claim.is_anonymous','false',false)");
+   const list=(await q("select * from public.admin_orders_v1($1,null,null)",[o.order_number])).rows;
+   assert.equal(list.length,1);assert.equal(list[0].total,"20.50");
+   assert.equal(list[0].payment_state,"unstarted");
+   const d=(await one("select public.admin_order_v1($1) v",[paid.order_number])).v;
+   assert.equal(d.payment_state,"confirmed");assert.equal(d.can_pay,false);assert.equal(d.payments.length,1);
+   assert.equal(d.payments[0].id,pp.payment_id);assert.equal(d.transactions.length,1);
+   assert.equal(d.observations.length,1);assert.equal(d.observations[0].amount,"20.50");assert.equal(d.observations[0].disposition,"confirmed");
+   assert.equal(d.refunds.length,0);
+   assert.deepEqual(Object.keys(d.payments[0]).sort(),["id","provider","status","amount","currency","created_at"].sort());
+   assert.deepEqual(Object.keys(d.observations[0]).sort(),["id","payment_id","disposition","reason","amount","currency","created_at"].sort());
+   assert.ok(!JSON.stringify(d).includes("merchant_reference"));assert.ok(!JSON.stringify(d).includes("checkout_url"));assert.ok(!JSON.stringify(d).includes(a));
+   assert.equal((await one("select public.admin_order_v1('does-not-exist') v")).v,null);
+   await assert.rejects(()=>q("select * from public.admin_orders_v1('bad%filter',null,null)"),/Invalid order query/);
+   await assert.rejects(()=>q("select * from public.admin_orders_v1(null,now(),null)"),/Invalid order query/);
+   const first=(await q("select * from public.admin_orders_v1(null,null,null)")).rows;assert.equal(first.length,26);
+   const last=first[24];const second=(await q("select * from public.admin_orders_v1(null,$1,$2)",[last.created_at,last.id])).rows;
+   assert.ok(second.length>0);assert.ok(!second.some(r=>first.slice(0,25).some(x=>x.id===r.id)));
+   await assert.rejects(()=>q("update public.payments set status='refunded' where id=$1",[pp.payment_id]),e=>e.code==="42501");
+   await owner();await q("insert into public.refunds(order_id,payment_id,amount,currency,status) values($1,$2,20.50,'NGN','pending')",[paid.order_id,pp.payment_id]);
+   await user(admin);const r=(await one("select public.admin_order_v1($1) v",[paid.order_number])).v;
+   assert.equal(r.review_required,true);assert.equal(r.refunds[0].status,"pending");
+ });
+
 }

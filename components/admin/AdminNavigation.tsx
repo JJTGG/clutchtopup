@@ -3,6 +3,7 @@ import Link from "next/link";
 const links=[
   {href:"/admin",label:"Overview"},
   {href:"/admin/operations",label:"Operations"},
+  {href:"/admin/orders",label:"Orders"},
   {href:"/admin/products",label:"Products"},
   {href:"/admin/catalog",label:"Catalog sync"},
   {href:"/admin/nexus",label:"Supplier diagnostics"},

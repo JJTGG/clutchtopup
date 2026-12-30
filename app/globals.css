@@ -1843,3 +1843,23 @@ button {
 .ops-reviewed { color:var(--success); }
 @media(max-width:900px){.ops-overview-grid,.ops-tool-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.admin-exit{margin-left:0;}}
 @media(max-width:580px){.ops-overview-grid,.ops-tool-grid,.ops-case-evidence{grid-template-columns:1fr;}.admin-shell{padding-inline:16px;}.ops-case,.ops-panel,.ops-overview-card{padding:16px;}.admin-navigation a,.ops-queue-tabs a{padding:10px;}.ops-case-footer form,.ops-case-footer button{width:100%;}}
+
+.ops-order-search { display:grid; gap:8px; margin:24px 0; }
+.ops-order-search label { font-size:14px; color:var(--secondary); }
+.ops-order-search > div { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.ops-order-search input { flex:1 1 200px; min-width:0; min-height:48px; background:var(--surface); color:var(--foreground); border:1px solid var(--border-strong); border-radius:var(--radius-sm); padding:12px; }
+.ops-order-search button { border:0; }
+.ops-order-summary { margin-top:24px; }
+.ops-summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin:20px 0; }
+.ops-summary-grid dt { color:var(--secondary); font-size:13px; margin-bottom:6px; }
+.ops-summary-grid dd { margin:0; font-size:1rem; font-weight:700; overflow-wrap:anywhere; }
+.ops-record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0; }
+.ops-panel h2 { font-size:1.35rem; margin:0 0 12px; }
+.ops-panel > p { color:var(--secondary); line-height:1.55; }
+.ops-record-list { margin:0; padding:0; list-style:none; }
+.ops-record-list li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:12px; border-top:1px solid var(--border); padding:14px 0; }
+.ops-record-list li > div { display:grid; gap:6px; min-width:0; }
+.ops-record-list span,.ops-record-list time { color:var(--secondary); font-size:12px; overflow-wrap:anywhere; }
+.ops-case-heading a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:900px){.ops-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }}
+@media(max-width:640px){.ops-record-grid,.ops-summary-grid { grid-template-columns:1fr; }.ops-order-search input { flex-basis:100%; }}

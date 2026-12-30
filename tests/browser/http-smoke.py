@@ -129,6 +129,11 @@ finally:
 assert fetch(admin,BACKEND+"/fixture/operations-mode",b'{"mode":"seed"}',{"Content-Type":"application/json"})[0]==200
 code,_,html=fetch(admin,APP+"/admin/operations");assert code==200 and "fixture-reference" in rendered_text(html)
 code,url,html=fetch(other,APP+"/admin");assert url==APP+"/account?error=forbidden" and "fixture-reference" not in html
+code,_,html=fetch(admin,APP+"/admin/orders");assert code==200 and order_number in html
+code,_,html=fetch(admin,APP+"/admin/orders?q=does-not-exist");assert code==200 and "No matching orders." in rendered_text(html)
+code,_,html=fetch(admin,APP+"/admin/orders?q=%25");assert code==200 and "Invalid order search or page link." in rendered_text(html)
+code,_,html=fetch(admin,APP+"/admin/orders/"+order_number);assert code==200 and "Payment not verified" in rendered_text(html) and "000123" not in html
+code,url,html=fetch(other,APP+"/admin/orders/"+order_number);assert url==APP+"/account?error=forbidden" and "Order evidence" not in html
 assert fetch(admin,APP+"/api/webhooks/monnify",b"{}",{"Content-Type":"application/json"})[0]==503
 assert fetch(admin,APP+"/api/webhooks/nexus",b"{}",{"Content-Type":"application/json"})[0]==503
 assert json.loads(fetch(c,BACKEND+"/fixture/counts")[2])=={"orders":1,"payments":0,"dispatches":0}

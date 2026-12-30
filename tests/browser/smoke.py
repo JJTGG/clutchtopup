@@ -270,7 +270,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("No orders on this page.")).to_be_visible()
     page.goto(order_url)
     expect(page.get_by_text("This page could not be found.")).to_be_visible()
-    for protected in ["/admin","/admin/operations","/admin/products","/admin/catalog","/admin/nexus"]:
+    for protected in ["/admin","/admin/operations","/admin/products","/admin/catalog","/admin/nexus","/admin/orders"]:
         page.goto(APP+protected)
         page.wait_for_url(APP+"/account?error=forbidden")
     ctx.close()
@@ -327,11 +327,55 @@ with sync_playwright() as p:
     expect(page.get_by_role("button",name="Acknowledge review")).to_have_count(0)
     page.goto(APP+"/admin")
     expect(payment.get_by_text("0 not acknowledged on first page.")).to_be_visible()
+    page.goto(APP+"/admin/orders")
+    expect(page.get_by_role("heading",name="Order inspection")).to_be_visible()
+    expect(page.get_by_role("link",name=order_number)).to_be_visible()
+    search=page.get_by_role("search",name="Find order")
+    search.get_by_role("searchbox").fill("not-found")
+    search.get_by_role("button",name="Find order").click()
+    expect(page.get_by_text("No matching orders.")).to_be_visible()
+    page.goto(APP+"/admin/orders?q=%25")
+    expect(page.get_by_text("Invalid order search or page link.")).to_be_visible()
+    page.goto(APP+"/admin/orders?q="+order_number)
+    expect(page.get_by_role("link",name=order_number)).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"admin-orders-{width}.png"),full_page=True)
+    page.get_by_role("link",name=order_number).click()
+    expect(page.get_by_role("heading",name="Order evidence")).to_be_visible()
+    expect(page.get_by_text("Payment not verified",exact=True)).to_be_visible()
+    expect(page.get_by_text("No payment records.")).to_be_visible()
+    expect(page.get_by_text("No transaction records.")).to_be_visible()
+    expect(page.get_by_text("No refund records.")).to_be_visible()
+    expect(page.get_by_text("000123",exact=True)).to_have_count(0)
+    expect(page.get_by_role("button")).to_have_count(0)
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"admin-evidence-{width}.png"),full_page=True)
+    assert page.request.get(BACKEND+"/fixture/counts").json()=={"orders":1,"payments":0,"dispatches":0}
+    assert page.request.post(BACKEND+"/fixture/confirm-buyer-order",data={}).ok
+    page.goto(APP+"/admin/orders/"+order_number)
+    expect(page.get_by_text("Payment evidence verified",exact=True)).to_be_visible()
+    expect(page.get_by_role("region",name="Payment records").get_by_text("monnify · confirmed")).to_be_visible()
+    expect(page.get_by_role("region",name="Transaction records").get_by_text("payment · confirmed")).to_be_visible()
+    expect(page.get_by_role("region",name="Linked verification observations").get_by_text("NGN 30.75",exact=True)).to_be_visible()
+    expect(page.get_by_text("Bank settlement is not verified by this screen.",exact=False)).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"admin-evidence-{width}.png"),full_page=True)
+    page.goto(APP+"/admin/orders/does-not-exist")
+    expect(page.get_by_text("This page could not be found.")).to_be_visible()
     assert page.request.post(APP+"/api/webhooks/monnify",data="{}").status==503
     assert page.request.post(APP+"/api/webhooks/nexus",data="{}").status==503
     ctx.close()
     browser.close()
     assert not errors, errors
     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(BACKEND+"/fixture/counts", timeout=10) as resp:
-        assert json.load(resp)=={"orders":1,"payments":0,"dispatches":0}
+        assert json.load(resp)=={"orders":1,"payments":1,"dispatches":0}
 print("PASS: public catalog, verified sign-in checkout, exact total, real local order RPC, history, cross-account denial, admin gate, safe redirect and disabled webhooks")

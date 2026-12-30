@@ -96,6 +96,7 @@ for path in [
     "db/candidates/001_order_creation_v1.sql", "db/candidates/002_payment_initialization_v1.sql",
     "db/candidates/003_payment_confirmation_v1.sql", "db/candidates/004_fulfillment_integrity_v1.sql",
     "db/candidates/005_order_operations_v1.sql", "db/candidates/006_storefront_integration_v1.sql",
+    "db/candidates/007_admin_order_inspection_v1.sql",
 ]:
     query((ROOT / path).read_text())
 
@@ -293,3 +294,26 @@ expect(query(f"select state from public.fulfillment_dispatch_v1 where id='{pendi
 expect(query(confirm(pe, "MNFY-pending-delivery", pm)), "confirmed|already_confirmed")
 expect(query(ob), "completed")
 print("PASS pending verification defers supplier completion without irreversible review", flush=True)
+
+# New admin read path is enforced by native PostgreSQL independently of UI.
+ADMIN = "91000000-0000-4000-8000-000000000003"
+query(f"insert into auth.users(id) values ('{ADMIN}'); insert into public.roles(name) values ('admin'); "
+      f"insert into public.user_roles(user_id,role_id) select '{ADMIN}',id from public.roles where name='admin';")
+number = query(f"select order_number from public.orders where id='{pending_delivery}';")
+for role_query in [
+    f"set request.jwt.claim.sub='{A}'; set role authenticated; select public.admin_order_v1('{number}');",
+    f"set request.jwt.claim.sub='{A}'; set role authenticated; select private.admin_order_v1('{number}');",
+    f"set role service_role; select public.admin_order_v1('{number}');",
+    f"set request.jwt.claim.sub='{ADMIN}'; set request.jwt.claim.is_anonymous='true'; set role authenticated; select public.admin_order_v1('{number}');",
+]:
+    try:
+        query(role_query)
+    except RuntimeError as exc:
+        assert "42501" in str(exc), str(exc)
+    else:
+        raise AssertionError("Unauthorized admin inspection permitted")
+admin_prefix = f"set request.jwt.claim.sub='{ADMIN}'; set role authenticated; "
+expect(query(admin_prefix + f"select total from public.admin_orders_v1('{number}',null,null);"), "20.50")
+expect(query(admin_prefix + f"select public.admin_order_v1('{number}')->>'payment_state';"), "confirmed")
+expect(query(admin_prefix + f"select public.admin_order_v1('{number}')->>'can_pay';"), "false")
+print("PASS native admin inspection role denial and verified internal evidence", flush=True)

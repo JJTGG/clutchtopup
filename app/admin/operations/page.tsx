@@ -30,7 +30,7 @@ export default async function OperationsPage({searchParams}:{searchParams:Promis
       rows===null?<div className="ops-empty"><p>Unable to verify the review queue.</p><Link href={newest} className="secondary-action">Reload queue</Link></div>:
       visible.length===0?<div className="ops-empty"><p>No cases on this page.</p></div>:
       <ul className="ops-case-list">{visible.map(r=><li key={r.case_id} className="ops-case">
-        <div className="ops-case-heading"><div><h3>{r.order_number??"Unmatched order"}</h3><p>{r.reason.replaceAll("_"," ")}</p></div><span className="ops-state">{r.state.replaceAll("_"," ")}</span></div>
+        <div className="ops-case-heading"><div><h3>{r.order_number?<Link prefetch={false} href={"/admin/orders/"+encodeURIComponent(r.order_number)}>{r.order_number}</Link>:"Unmatched order"}</h3><p>{r.reason.replaceAll("_"," ")}</p></div><span className="ops-state">{r.state.replaceAll("_"," ")}</span></div>
         <dl className="ops-case-evidence"><div><dt>Case ID</dt><dd>{r.case_id}</dd></div>{r.provider_reference&&<div><dt>Provider reference</dt><dd>{r.provider_reference}</dd></div>}<div><dt>Revision time</dt><dd><time dateTime={r.updated_at}>{r.updated_at}</time></dd></div></dl>
         <div className="ops-case-footer">{r.acknowledged?<strong className="ops-reviewed">Reviewed · current revision</strong>:<><span>Not acknowledged</span><form action={acknowledgeCase}><input type="hidden" name="kind" value={kind}/><input type="hidden" name="id" value={r.case_id}/><input type="hidden" name="state" value={r.state}/><input type="hidden" name="at" value={r.updated_at}/><button className="secondary-action" type="submit">Acknowledge review</button></form></>}</div>
       </li>)}</ul>}

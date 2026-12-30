@@ -9,7 +9,7 @@ const port=49101;
 const ids={buyer:"a1000000-0000-4000-8000-000000000001",other:"a1000000-0000-4000-8000-000000000002",admin:"a1000000-0000-4000-8000-000000000003",game:"a2000000-0000-4000-8000-000000000001",product:"a3000000-0000-4000-8000-000000000001",provider:"a4000000-0000-4000-8000-000000000001"};
 const q=(s,p=[])=>db.query(s,p);
 for(const f of ["order","payment","confirmation","fulfillment","operations"])await db.exec(await readFile(new URL("../fixtures/"+f+"-schema.sql",import.meta.url),"utf8"));
-for(const f of ["001_order_creation_v1","002_payment_initialization_v1","003_payment_confirmation_v1","004_fulfillment_integrity_v1","005_order_operations_v1","006_storefront_integration_v1"])await db.exec(await readFile(new URL("../../db/candidates/"+f+".sql",import.meta.url),"utf8"));
+for(const f of ["001_order_creation_v1","002_payment_initialization_v1","003_payment_confirmation_v1","004_fulfillment_integrity_v1","005_order_operations_v1","006_storefront_integration_v1","007_admin_order_inspection_v1"])await db.exec(await readFile(new URL("../../db/candidates/"+f+".sql",import.meta.url),"utf8"));
 const user=(id,email)=>({id,aud:"authenticated",role:"authenticated",email,email_confirmed_at:"2026-01-01T00:00:00Z",created_at:"2026-01-01T00:00:00Z",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},is_anonymous:false});
 const actors=Object.fromEntries(["buyer","other","admin"].map(name=>[name,user(ids[name],name+"@example.invalid")]));
 for(const u of Object.values(actors))await q("insert into auth.users(id) values($1)",[u.id]);
@@ -39,6 +39,8 @@ const rpc={
  create_order_v1:["select * from public.create_order_v1($1,$2,$3,$4)",["p_product_id","p_quantity","p_fulfillment_data","p_idempotency_key"]],
  customer_order_v1:["select public.customer_order_v1($1) v",["p_order_number"],true],
  customer_orders_v1:["select * from public.customer_orders_v1($1,$2)",["p_before_at","p_before_id"]],
+ admin_orders_v1:["select * from public.admin_orders_v1($1,$2,$3)",["p_order_number","p_before_at","p_before_id"]],
+ admin_order_v1:["select public.admin_order_v1($1) v",["p_order_number"],true],
  operations_queue_v1:["select * from public.operations_queue_v1($1,$2,$3)",["p_kind","p_before_at","p_before_id"]],
  acknowledge_operation_v1:["select public.acknowledge_operation_v1($1,$2,$3,$4) v",["p_kind","p_case_id","p_state","p_observed_at"],true],
 };
@@ -74,6 +76,17 @@ const server=createServer((req,res)=>{
      operationsMode="normal";
     }else operationsMode=v.mode;
     return json(res,200,{mode:operationsMode});
+   }
+   // Exercise a fully synthetic confirmation using only local SQL contracts.
+   if(path==="/fixture/confirm-buyer-order"&&req.method==="POST"){
+    const {rows}=await q("select id from public.orders where user_id=$1 and total=30.75 and status='pending'",[ids.buyer]);
+    if(rows.length!==1)return json(res,409,{message:"Expected exactly one pending synthetic order"});
+    await db.exec("SET ROLE service_role");
+    const claim=(await q("select * from public.claim_payment_v1($1,$2)",[rows[0].id,ids.buyer])).rows[0];
+    const ref="MNFY|synthetic-inspection";
+    const event=(await q("select * from public.enqueue_payment_verification_v1('reconciliation',$1,$2,$3)",["b".repeat(64),ref,claim.merchant_reference])).rows[0];
+    const observed=(await q("select * from public.reconcile_payment_v1($1,$2,$3,'PAID','30.75','NGN')",[event.event_id,ref,claim.merchant_reference])).rows[0];
+    return json(res,200,observed);
    }
    // Test-only switch for verifying empty and unavailable catalogues; the
    // server is loopback-only and all records are synthetic.
