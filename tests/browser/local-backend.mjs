@@ -45,6 +45,7 @@ const rpc={
 let queue=Promise.resolve();
 let catalogueMode="normal";
 let accountMode="normal";
+let operationsMode="normal";
 const server=createServer((req,res)=>{
  queue=queue.catch(()=>{}).then(async()=>{
   const url=new URL(req.url,"http://127.0.0.1:"+port),path=url.pathname,token=req.headers.authorization?.replace(/^Bearer /,""),actor=issued.get(token);
@@ -63,6 +64,16 @@ const server=createServer((req,res)=>{
     if(!["normal","history_error","logout_error"].includes(v.mode))return json(res,400,{message:"Invalid fixture mode"});
     accountMode=v.mode;
     return json(res,200,{mode:accountMode});
+   }
+   // Synthetic unmatched payment event, never a confirmed payment or dispatch.
+   if(path==="/fixture/operations-mode"&&req.method==="POST"){
+    const v=await body(req);
+    if(!["normal","payment_error","seed"].includes(v.mode))return json(res,400,{message:"Invalid fixture mode"});
+    if(v.mode==="seed"){
+     await q("insert into public.payment_verification_inbox_v1(id,source,dedupe_key,transaction_reference,merchant_reference,state) values($1,'webhook',$2,'fixture-reference','fixture-unmatched','pending') on conflict(id) do nothing",["a5000000-0000-4000-8000-000000000001","a".repeat(64)]);
+     operationsMode="normal";
+    }else operationsMode=v.mode;
+    return json(res,200,{mode:operationsMode});
    }
    // Test-only switch for verifying empty and unavailable catalogues; the
    // server is loopback-only and all records are synthetic.
@@ -93,6 +104,7 @@ const server=createServer((req,res)=>{
     if(!def)return json(res,404,{code:"PGRST202",message:"Unknown fixture RPC"});
     if(name==="customer_orders_v1"&&accountMode==="history_error")return json(res,503,{message:"Synthetic history unavailable"});
     const v=await body(req);
+    if(name==="operations_queue_v1"&&v.p_kind==="payment_event"&&operationsMode==="payment_error")return json(res,503,{message:"Synthetic review queue unavailable"});
     await db.exec("RESET ROLE");
     await q("select set_config('request.jwt.claim.sub',$1,false)",[actor?.id??""]);
     await db.exec(actor?"SET ROLE authenticated":"SET ROLE anon");

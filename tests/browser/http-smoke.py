@@ -118,6 +118,17 @@ code,_,html=fetch(other,order_url);assert code==404 or "This page could not be f
 code,url,_=fetch(other,APP+"/admin/operations");assert code==200 and url==APP+"/account?error=forbidden",(code,url)
 admin=client();code,url,_=login(admin,"admin","https://example.invalid");assert code==200 and url==APP+"/account"
 code,_,html=fetch(admin,APP+"/admin/operations");assert code==200 and "Operations review" in html
+code,_,html=fetch(admin,APP+"/admin");assert code==200 and "Operations dashboard" in rendered_text(html)
+code,_,html=fetch(admin,APP+"/admin/operations?kind=bogus");assert code==200 and "This review queue link is invalid." in rendered_text(html)
+assert fetch(admin,BACKEND+"/fixture/operations-mode",b'{"mode":"payment_error"}',{"Content-Type":"application/json"})[0]==200
+try:
+    code,_,html=fetch(admin,APP+"/admin");assert code==200 and "Unavailable" in rendered_text(html)
+    code,_,html=fetch(admin,APP+"/admin/operations");assert code==200 and "Unable to verify the review queue." in rendered_text(html) and "No cases on this page." not in rendered_text(html)
+finally:
+    assert fetch(admin,BACKEND+"/fixture/operations-mode",b'{"mode":"normal"}',{"Content-Type":"application/json"})[0]==200
+assert fetch(admin,BACKEND+"/fixture/operations-mode",b'{"mode":"seed"}',{"Content-Type":"application/json"})[0]==200
+code,_,html=fetch(admin,APP+"/admin/operations");assert code==200 and "fixture-reference" in rendered_text(html)
+code,url,html=fetch(other,APP+"/admin");assert url==APP+"/account?error=forbidden" and "fixture-reference" not in html
 assert fetch(admin,APP+"/api/webhooks/monnify",b"{}",{"Content-Type":"application/json"})[0]==503
 assert fetch(admin,APP+"/api/webhooks/nexus",b"{}",{"Content-Type":"application/json"})[0]==503
 assert json.loads(fetch(c,BACKEND+"/fixture/counts")[2])=={"orders":1,"payments":0,"dispatches":0}

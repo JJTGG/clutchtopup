@@ -1,3 +1,4 @@
+import {AdminNavigation} from "@/components/admin/AdminNavigation";
 import Link from "next/link";
 
 import { requireAdmin } from "@/lib/admin/auth";
@@ -60,6 +61,7 @@ export default async function AdminProductsPage({
 
         <Link href="/admin">← Admin</Link>
       </header>
+      <AdminNavigation current="/admin/products"/>
 
       {params.error && (
         <div className="admin-notice error">

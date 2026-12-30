@@ -270,8 +270,9 @@ with sync_playwright() as p:
     expect(page.get_by_text("No orders on this page.")).to_be_visible()
     page.goto(order_url)
     expect(page.get_by_text("This page could not be found.")).to_be_visible()
-    page.goto(APP+"/admin/operations")
-    page.wait_for_url(APP+"/account?error=forbidden")
+    for protected in ["/admin","/admin/operations","/admin/products","/admin/catalog","/admin/nexus"]:
+        page.goto(APP+protected)
+        page.wait_for_url(APP+"/account?error=forbidden")
     ctx.close()
     ctx,page=page_for(browser)
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -283,6 +284,49 @@ with sync_playwright() as p:
     page.goto(APP+"/admin/operations")
     expect(page.get_by_role("heading",name="Operations review")).to_be_visible()
     expect(page.get_by_text("No cases on this page.")).to_be_visible()
+    # Dashboard reads the same guarded queues; no financial writes.
+    page.goto(APP+"/admin")
+    expect(page.get_by_role("heading",name="Operations dashboard")).to_be_visible()
+    expect(page.get_by_role("link",name="Overview",exact=True)).to_have_attribute("aria-current","page")
+    expect(page.get_by_role("region",name="Review queues").get_by_role("link")).to_have_count(4)
+    assert page.request.post(BACKEND+"/fixture/operations-mode",data={"mode":"payment_error"}).ok
+    try:
+        page.goto(APP+"/admin")
+        expect(page.get_by_role("link").filter(has=page.get_by_role("heading",name="Payment verification")).get_by_text("Unavailable",exact=True)).to_be_visible()
+        expect(page.get_by_role("link").filter(has=page.get_by_role("heading",name="Supplier dispatch")).get_by_text("0",exact=True)).to_be_visible()
+        page.goto(APP+"/admin/operations")
+        expect(page.get_by_text("Unable to verify the review queue.")).to_be_visible()
+        expect(page.get_by_text("No cases on this page.")).to_have_count(0)
+    finally:
+        assert page.request.post(BACKEND+"/fixture/operations-mode",data={"mode":"normal"}).ok
+    page.goto(APP+"/admin/operations?kind=bogus")
+    expect(page.get_by_text("This review queue link is invalid.")).to_be_visible()
+    page.goto(APP+"/admin/operations?kind=dispatch&at=bad&id=bad")
+    expect(page.get_by_text("This review queue link is invalid.")).to_be_visible()
+    assert page.request.post(BACKEND+"/fixture/operations-mode",data={"mode":"seed"}).ok
+    page.goto(APP+"/admin")
+    payment=page.get_by_role("link").filter(has=page.get_by_role("heading",name="Payment verification"))
+    expect(payment.get_by_text("1",exact=True)).to_be_visible()
+    expect(payment.get_by_text("1 not acknowledged on first page.")).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"admin-dashboard-{width}.png"),full_page=True)
+    payment.click()
+    expect(page.get_by_role("heading",name="Unmatched order")).to_be_visible()
+    expect(page.get_by_text("fixture-reference",exact=True)).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"admin-review-{width}.png"),full_page=True)
+    page.get_by_role("button",name="Acknowledge review").click()
+    expect(page.get_by_text("Reviewed · current revision")).to_be_visible()
+    expect(page.get_by_role("heading",name="Unmatched order")).to_be_visible()
+    expect(page.get_by_role("button",name="Acknowledge review")).to_have_count(0)
+    page.goto(APP+"/admin")
+    expect(payment.get_by_text("0 not acknowledged on first page.")).to_be_visible()
     assert page.request.post(APP+"/api/webhooks/monnify",data="{}").status==503
     assert page.request.post(APP+"/api/webhooks/nexus",data="{}").status==503
     ctx.close()

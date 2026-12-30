@@ -1,3 +1,4 @@
+import {AdminNavigation} from "@/components/admin/AdminNavigation";
 import Link from "next/link";
 
 import { requireAdmin } from "@/lib/admin/auth";
@@ -61,6 +62,7 @@ export default async function NexusAdminPage() {
           Admin
         </Link>
       </header>
+      <AdminNavigation current="/admin/nexus"/>
 
       <section className="admin-grid">
         <article className="admin-card">
