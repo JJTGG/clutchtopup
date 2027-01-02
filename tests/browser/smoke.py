@@ -315,6 +315,18 @@ with sync_playwright() as p:
     expect(page.get_by_role("link",name=order_number)).to_be_visible()
     expect(page.get_by_text("1 order on this page")).to_be_visible()
     expect(page.get_by_text("Order total",exact=True)).to_be_visible()
+    row=page.get_by_role("list",name="Order records").get_by_role("listitem")
+    expect(row.get_by_text("Awaiting payment",exact=True)).to_be_visible()
+    expect(row.get_by_text("NGN 30.75",exact=True)).to_be_visible()
+    expect(page.get_by_text("Order totals are not proof of payment.",exact=False)).to_be_visible()
+    for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert row.locator(".customer-order-identity").bounding_box()["x"] < row.locator(".customer-order-amount").bounding_box()["x"]
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"history-{width}.png"),full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"history-viewport-{width}.png"))
+    page.set_viewport_size({"width":390,"height":844})
     page.get_by_role("link",name="My account").click()
     page.wait_for_url(APP+"/account")
     expect(page.get_by_role("heading",name="My account")).to_be_visible()
@@ -322,12 +334,17 @@ with sync_playwright() as p:
     expect(page.get_by_text("Verified",exact=True)).to_be_visible()
     recent=page.get_by_role("region",name="Recent orders")
     expect(recent.get_by_role("link",name=order_number)).to_be_visible()
+    support=page.get_by_role("region",name="Need help?")
+    expect(support.get_by_role("link",name="Email support")).to_have_attribute("href","mailto:clutchtopup@gmail.com")
+    expect(support.get_by_role("link",name="WhatsApp support")).to_have_attribute("href","https://wa.me/2349052348572")
+    expect(support.get_by_text("Never share passwords",exact=False)).to_be_visible()
     for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
         page.set_viewport_size({"width":width,"height":height})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         expect(recent.get_by_role("link",name=order_number)).to_be_visible()
         if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
             page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"account-{width}.png"),full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"account-viewport-{width}.png"))
     page.set_viewport_size({"width":390,"height":844})
     page.goto(APP+"/orders?at=bad&id=bad")
     expect(page.get_by_text("This order history link is invalid.")).to_be_visible()

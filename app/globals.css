@@ -1783,6 +1783,41 @@ h1, .brand, .footer-brand {
   .customer-order-amount { text-align: left; }
 }
 
+/* Customer account and history: presentation only, scoped to customer pages. */
+.customer-dashboard .customer-heading { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+.customer-dashboard .customer-heading h1 { font-size: clamp(2rem, 4.5vw, 3.25rem); }
+.customer-dashboard .customer-dashboard-grid { grid-template-columns: minmax(0, 1.85fr) minmax(285px, 1fr); gap: 24px; }
+.customer-sidebar { min-width: 0; display: grid; gap: 16px; }
+.customer-dashboard .customer-recent, .customer-history-page .customer-panel { background: transparent; border: 0; padding: 0; }
+.customer-dashboard .customer-panel-heading { margin-bottom: 12px; }
+.customer-dashboard .customer-order-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, .9fr) minmax(0, 1fr); gap: 16px; padding: 18px 0; }
+.customer-dashboard .customer-order-row:last-child { border-bottom: 1px solid var(--border); }
+.customer-dashboard .customer-order-identity a { font-size: 14px; }
+.customer-order-progress { min-width: 0; display: grid; align-content: center; gap: 6px; }
+.customer-order-meta { color: var(--secondary); font-size: 12px; }
+.customer-dashboard .customer-order-status { padding: 4px 8px; }
+.customer-dashboard .customer-order-amount { text-align: left; }
+.customer-dashboard .customer-order-amount strong { font-size: 15px; }
+.customer-dashboard .customer-account-list { margin: 12px 0 20px; }
+.customer-dashboard .customer-account h3 { margin: 16px 0 8px; }
+.customer-support-links { display: grid; gap: 8px; margin-top: 16px; }
+.customer-support-links .secondary-action { justify-content: center; }
+.customer-history-help { margin: 20px 0 0; }
+@media (max-width: 900px) {
+  .customer-dashboard .customer-dashboard-grid { grid-template-columns: minmax(0,1fr); }
+  .customer-sidebar { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .customer-dashboard .customer-heading { gap: 16px; padding-bottom: 18px; }
+  .customer-dashboard .customer-heading > a { width: 100%; }
+  .customer-sidebar { grid-template-columns: minmax(0,1fr); }
+  .customer-dashboard .customer-order-row { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 8px 12px; }
+  .customer-dashboard .customer-order-identity { grid-column: 1; grid-row: 1; }
+  .customer-dashboard .customer-order-amount { grid-column: 2; grid-row: 1; text-align: right; }
+  .customer-dashboard .customer-order-progress { grid-column: 1 / -1; grid-row: 2; }
+  .customer-dashboard .customer-panel-heading > a { width: 100%; }
+}
+
 /* Operational review workspace: no inferred settlement or provider health. */
 .admin-workspace { width:min(1200px,100%); }
 .admin-workspace-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px; padding:16px 0 24px; }

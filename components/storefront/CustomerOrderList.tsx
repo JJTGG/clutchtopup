@@ -5,7 +5,7 @@ import { money, statusLabel, type OrderSummary } from "@/lib/orders/lifecycle-co
 // Never infer settlement, spending, or fulfillment from an order's total.
 export function CustomerOrderList({ orders }: { orders: readonly OrderSummary[] }) {
   return (
-    <ul className="customer-order-list">
+    <ul className="customer-order-list" aria-label="Order records">
       {orders.map(order => {
         const status=statusLabel(order);
         const tone=status==="Needs attention"?"review":status==="Delivered"?"complete":"pending";
@@ -15,8 +15,8 @@ export function CustomerOrderList({ orders }: { orders: readonly OrderSummary[] 
               <Link href={"/orders/"+encodeURIComponent(order.order_number)}>{order.order_number}</Link>
               <time dateTime={order.created_at}>{new Date(order.created_at).toISOString().slice(0,10)} UTC</time>
             </div>
-            <span className={"customer-order-status "+tone}>{status}</span>
             <div className="customer-order-amount"><span>Order total</span><strong>{money(order.currency,order.total)}</strong></div>
+            <div className="customer-order-progress"><span className="customer-order-meta">Order status</span><span className={"customer-order-status "+tone}>{status}</span></div>
           </li>
         );
       })}

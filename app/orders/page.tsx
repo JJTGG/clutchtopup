@@ -21,14 +21,14 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{a
   }
   const visible=rows?.slice(0,25)??[],last=visible.at(-1);
   return (
-    <StorefrontLayout className="customer-dashboard" current="orders">
+    <StorefrontLayout className="customer-dashboard customer-history-page" current="orders">
       <header className="customer-heading">
-        <div><h1>Order history</h1><p>Review your orders, payment status and delivery records.</p></div>
+        <div><h1>Order history</h1><p>Track the progress of your purchases.</p></div>
         <Link href="/account" className="secondary-action">My account</Link>
       </header>
       <section className="customer-panel" aria-labelledby="orders-heading">
         <div className="customer-panel-heading">
-          <div><h2 id="orders-heading">{id&&!invalid?"Older orders":"Your orders"}</h2><p>Open an order number to see its transaction records.</p></div>
+          <div><h2 id="orders-heading">{id&&!invalid?"Older orders":"Your orders"}</h2><p>Open an order to see payment and delivery details.</p></div>
           {rows!==null&&<span className="customer-note">{visible.length} {visible.length===1?"order":"orders"} on this page</span>}
         </div>
         {invalid?<div className="customer-empty"><p>This order history link is invalid.</p><Link className="secondary-action" href="/orders">Newest orders</Link></div>:
@@ -40,6 +40,7 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{a
           {rows.length>25&&last&&<Link className="secondary-action" href={"/orders?"+new URLSearchParams({at:last.created_at,id:last.id})}>Older orders</Link>}
         </nav>}
       </section>
+      <p className="customer-history-help customer-note">Order totals are not proof of payment. Check the individual order for its verified status and transaction records.</p>
     </StorefrontLayout>
   );
 }
