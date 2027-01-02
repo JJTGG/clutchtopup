@@ -19,7 +19,7 @@ export default function PayButton({
     );
 
   return (
-    <form action={formAction}>
+    <form action={formAction} aria-busy={pending}>
       <input
         type="hidden"
         name="orderId"

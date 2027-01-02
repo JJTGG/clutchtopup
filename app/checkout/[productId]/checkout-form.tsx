@@ -56,12 +56,9 @@ export function CheckoutForm({
         value={requestKey}
       />
 
-      <section className="checkout-section">
-        <div className="checkout-section-heading">
-          <div>
-            <h2>Recipient details</h2>
-          </div>
-        </div>
+      <div className="checkout-input-panel">
+      <section className="checkout-section checkout-recipient" aria-labelledby="checkout-recipient-heading">
+        <h2 id="checkout-recipient-heading">Recipient details</h2>
 
         <div className="checkout-fields">
           {config.fields.map((field) => (
@@ -143,12 +140,8 @@ export function CheckoutForm({
         </p>
       </section>
 
-      <section className="checkout-section">
-        <div className="checkout-section-heading">
-          <div>
-            <h2>Quantity</h2>
-          </div>
-        </div>
+      <section className="checkout-section checkout-quantity-section" aria-labelledby="checkout-quantity-heading">
+        <h2 id="checkout-quantity-heading">Quantity</h2>
 
         <label className="checkout-field checkout-quantity">
           <span>Quantity</span>
@@ -159,6 +152,8 @@ export function CheckoutForm({
             min="1"
             max={MAX_ORDER_QUANTITY}
             step="1"
+            aria-describedby="checkout-quantity-help"
+            aria-invalid={total === null || undefined}
             value={quantity}
             readOnly={pending}
             onChange={(event) => {
@@ -167,7 +162,9 @@ export function CheckoutForm({
             required
           />
         </label>
+        <p id="checkout-quantity-help" className="checkout-helper">Choose a whole number from 1 to {MAX_ORDER_QUANTITY}.</p>
       </section>
+      </div>
 
       <section className="checkout-section checkout-review" aria-labelledby="checkout-review-heading">
         <h2 id="checkout-review-heading">Review your order</h2>
@@ -184,7 +181,7 @@ export function CheckoutForm({
           <div><dt>Quantity</dt><dd>{total===null?"Invalid quantity or total":quantity}</dd></div>
           <div className="checkout-review-total"><dt>Estimated total</dt><dd aria-live="polite">{total===null?"Unavailable":money(currency,total)}</dd></div>
         </dl></>:<p className="checkout-helper">Live preview requires JavaScript. Review the entered fields above and the stored order amount before paying.</p>}
-        <p className="checkout-helper">The server determines the final order amount using the current catalogue. Review the stored total on the order page before paying.</p>
+        <p className="checkout-helper">The estimate is not a charge. The server determines the final amount when creating the order; review the stored total before payment.</p>
         {state?.error && <div className="checkout-error" role="alert">
           <strong>{state.error}</strong>
           <p>If you are unsure whether an order was created, check your <a href="/orders">order history</a> before changing the details or starting another checkout.</p>

@@ -37,73 +37,37 @@ export default async function CheckoutPage({
     : product.games;
 
   return (
-    <StorefrontLayout className="checkout-page">
-        <div className="checkout-heading">
-          <a href={`/games/${encodeURIComponent(game.slug)}`} className="back-link">
-            ← Back to {game.name}
-          </a>
+    <StorefrontLayout className="checkout-page" current="games">
+      <header className="checkout-heading">
+        <Link href={`/games/${encodeURIComponent(game.slug)}`} className="back-link">
+          ← Back to {game.name}
+        </Link>
+        <h1>Prepare your top-up.</h1>
+        <p className="lead">Review your recipient details, then create an order before paying.</p>
+      </header>
 
-          <p className="eyebrow">CHECKOUT</p>
-
-          <h1>Prepare your top-up.</h1>
-
-          <p className="lead">
-            Enter and review the recipient details for this product. You will review the stored order total before making a separate payment.
-          </p>
+      <section className="checkout-product-context" aria-labelledby="checkout-product-heading">
+        <div>
+          <p className="checkout-product-game">{game.name}</p>
+          <h2 id="checkout-product-heading">{product.name}</h2>
+          {product.description && <p className="checkout-description">{product.description}</p>}
         </div>
+        <dl className="checkout-product-price">
+          <dt>Unit price</dt>
+          <dd>{money(product.currency,price)}</dd>
+        </dl>
+      </section>
 
-        <div className="checkout-layout">
-          <section className="checkout-main">
-            <div className="checkout-section">
-              <div className="checkout-section-heading">
-                <div>
-                  <p className="eyebrow">PRODUCT</p>
-                  <h2>{product.name}</h2>
-                </div>
-
-                <span className="checkout-product-game">
-                  {game.name}
-                </span>
-              </div>
-
-              {product.description && (
-                <p className="checkout-description">
-                  {product.description}
-                </p>
-              )}
-            </div>
-
-            {eligible?<CheckoutForm key={product.id} productId={product.id} config={config} price={price}
-              currency={product.currency} idempotencyKey={randomUUID()}/>:<section className="checkout-section">
-              <h2>Sign in before creating an order</h2>
-              <p>A permanent account with a verified email is required to track your order and pay securely.</p>
-              <Link href={"/auth/login?"+new URLSearchParams({next})}>Log in or create an account</Link>
-            </section>}
-          </section>
-
-          <aside className="checkout-summary">
-            <h2>Product details</h2>
-
-            <div className="checkout-summary-product">
-              <span>{game.name}</span>
-              <strong>{product.name}</strong>
-            </div>
-
-            <div className="checkout-summary-row">
-              <span>Unit price</span>
-              <strong>
-                {money(product.currency,price)}
-              </strong>
-            </div>
-
-            <p>The estimated total updates in the review section. The final amount is determined when the order is created.</p>
-
-            <p className="checkout-summary-note">
-              Your order will be created before payment. Payment
-              instructions will appear on the order page.
-            </p>
-          </aside>
-        </div>
+      {eligible ? (
+        <CheckoutForm key={product.id} productId={product.id} config={config} price={price}
+          currency={product.currency} idempotencyKey={randomUUID()} />
+      ) : (
+        <section className="checkout-section checkout-sign-in" aria-labelledby="checkout-sign-in-heading">
+          <h2 id="checkout-sign-in-heading">Sign in before creating an order</h2>
+          <p>A permanent account with a verified email is required to track your order and pay securely.</p>
+          <Link className="primary-action" href={"/auth/login?"+new URLSearchParams({next})}>Log in or create an account</Link>
+        </section>
+      )}
     </StorefrontLayout>
   );
 }

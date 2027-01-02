@@ -115,6 +115,11 @@ def assert_marketplace(browser):
         directory.get_by_role("link", name="Browse games").click()
         page.wait_for_url(APP + "/games")
         expect(page.get_by_role("heading", name="Choose a game.")).to_be_visible()
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"games-{width}.png"), full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"games-viewport-{width}.png"))
+
         page.get_by_role("link").filter(has=page.get_by_role("heading", name="Synthetic game")).click()
         page.wait_for_url(APP + "/games/synthetic")
         assert_layout(page, "/games/synthetic", "Synthetic game")
@@ -135,7 +140,10 @@ def assert_marketplace(browser):
         expect(page.get_by_role("link", name="Select Synthetic top-up")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"topups-{width}.png"), full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"topups-viewport-{width}.png"))
+
         assert_layout(page, "/auth/login", "Log in")
         assert_layout(page, "/auth/signup", "Create account")
         assert_layout(page, "/checkout/" + PRODUCT, "Prepare your top-up.")
@@ -213,6 +221,9 @@ with sync_playwright() as p:
     expect(page.get_by_text("Synthetic top-up")).to_be_visible()
     page.get_by_role("link", name="Select").click()
     expect(page.get_by_role("heading", name="Sign in before creating an order")).to_be_visible()
+    expect(page.get_by_role("region", name="Synthetic top-up").get_by_text("NGN 10.25", exact=True)).to_be_visible()
+    assert page.locator('input[name="idempotencyKey"]').count() == 0
+
     assert page.get_by_role("button", name="Create order").count() == 0
     page.get_by_role("link", name="Log in or create an account").click()
     login(page, "buyer")
@@ -221,6 +232,9 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading",name="Review your order")).to_be_visible()
     review=page.get_by_role("region",name="Review your order")
     expect(review.get_by_text("Not entered",exact=True)).to_be_visible()
+    assert page.locator("form.checkout-form").count() == 1
+    assert page.locator("form.checkout-form").evaluate("(f) => [...f.elements].filter(e => e.name === 'idempotencyKey').length === 1")
+
     # Bypass browser validation to prove the RPC still rejects an invalid
     # recipient and the mounted form retains its original idempotency key.
     key=page.locator('input[name="idempotencyKey"]').input_value()
@@ -234,17 +248,30 @@ with sync_playwright() as p:
     page.get_by_label("Player ID").fill("000123")
     expect(review.get_by_text("000123",exact=True)).to_be_visible()
     assert "000123" not in page.url
-    page.get_by_label("Quantity").fill("0")
+    page.get_by_role("spinbutton", name="Quantity", exact=True).fill("0")
     expect(page.get_by_role("button", name="Create order")).to_be_disabled()
-    page.get_by_label("Quantity").fill("3")
+    expect(page.get_by_role("spinbutton", name="Quantity", exact=True)).to_have_attribute("aria-invalid", "true")
+    expect(review.get_by_text("Unavailable", exact=True)).to_be_visible()
+
+    page.get_by_role("spinbutton", name="Quantity", exact=True).fill("3")
     expect(review.get_by_text("NGN 30.75",exact=True)).to_be_visible()
+    expect(page.get_by_role("spinbutton", name="Quantity", exact=True)).not_to_have_attribute("aria-invalid", "true")
     for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
         page.set_viewport_size({"width":width,"height":height})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         expect(review.get_by_text("000123",exact=True)).to_be_visible()
         expect(review.get_by_text("NGN 30.75",exact=True)).to_be_visible()
+        inputs = page.locator(".checkout-input-panel").bounding_box()
+        preview = review.bounding_box()
+        if width > 800:
+            assert preview["x"] >= inputs["x"] + inputs["width"], (width, inputs, preview)
+        else:
+            assert preview["y"] >= inputs["y"] + inputs["height"], (width, inputs, preview)
         if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"checkout-{width}.png"),full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"checkout-viewport-{width}.png"))
+
     page.set_viewport_size({"width":390,"height":844})
     page.get_by_role("button", name="Create order").click()
     page.wait_for_url(APP+"/orders/**")
@@ -262,8 +289,25 @@ with sync_playwright() as p:
     page.get_by_role("link",name="Refresh order status").click()
     page.wait_for_url(order_url)
     expect(page.get_by_role("heading",name="Awaiting payment")).to_be_visible()
-    if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
-        page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],"order-390.png"),full_page=True)
+    for width, height in [(320,720),(390,844),(768,1024),(1440,900)]:
+        page.set_viewport_size({"width":width,"height":height})
+        summary = page.get_by_role("region", name="Order summary")
+        tracking = page.get_by_role("region", name="Order tracking")
+        guidance = page.get_by_role("region", name="Payment and delivery guidance")
+        assert summary.evaluate("(el) => Boolean(el.compareDocumentPosition(document.querySelector('.order-message')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        a, b = summary.bounding_box(), tracking.bounding_box()
+        if width > 800:
+            assert a["x"] + a["width"] <= b["x"]
+        else:
+            assert a["y"] + a["height"] <= b["y"]
+        expect(guidance.get_by_text("Checkout unavailable")).to_be_visible()
+        expect(summary.get_by_text("NGN 30.75",exact=True).last).to_be_visible()
+        if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"order-{width}.png"),full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"order-viewport-{width}.png"))
+    page.set_viewport_size({"width":390,"height":844})
     expect(page.locator(".order-summary-total").get_by_text("NGN 30.75",exact=True)).to_be_visible()
     page.get_by_role("main").get_by_role("link", name="Order history",exact=True).click()
     expect(page.get_by_role("heading",name="Order history")).to_be_visible()
