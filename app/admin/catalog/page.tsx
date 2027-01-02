@@ -1,5 +1,4 @@
-import {AdminNavigation} from "@/components/admin/AdminNavigation";
-import Link from "next/link";
+import {AdminWorkspace} from "@/components/admin/AdminWorkspace";
 import { requireAdmin } from "@/lib/admin/auth";
 import {
   getAdminCatalogOptions,
@@ -78,32 +77,28 @@ export default async function AdminCatalogPage({
     ).length ?? 0;
 
   return (
-    <main className="admin-shell">
-      <header className="admin-header">
+    <AdminWorkspace current="/admin/catalog">
+      <header className="admin-workspace-heading">
         <div>
-          <p className="eyebrow">CATALOG</p>
+
           <h1>Catalog sync</h1>
           <p className="lead">
             Preview the real provider catalog before anything
             changes in ClutchTopUp.
           </p>
         </div>
-
-        <Link href="/admin">← Admin</Link>
       </header>
-      <AdminNavigation current="/admin/catalog"/>
+
 
       {params.error && (
-        <div className="admin-notice error">
-          {params.error}
+        <div className="admin-notice error" role="alert">
+          Synchronization request reported an error. Review the current preview before retrying.
         </div>
       )}
 
       {params.applied === "1" && (
-        <div className="admin-notice success">
-          Sync applied — {params.created ?? "0"} created,{" "}
-          {params.updated ?? "0"} updated,{" "}
-          {params.deactivated ?? "0"} deactivated.
+        <div className="admin-notice" role="status">
+          Synchronization request returned. Verify the current provider preview and product records before relying on any changes.
         </div>
       )}
 
@@ -205,7 +200,7 @@ export default async function AdminCatalogPage({
         <section className="admin-section">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">PROVIDER RESPONSE</p>
+
               <h2>
                 {preview.catalog.products.length} product
                 {preview.catalog.products.length === 1
@@ -398,6 +393,6 @@ export default async function AdminCatalogPage({
           )}
         </section>
       )}
-    </main>
+    </AdminWorkspace>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {notFound} from "next/navigation";
 import {requireAdmin} from "@/lib/admin/auth";
-import {AdminNavigation} from "@/components/admin/AdminNavigation";
+import {AdminWorkspace} from "@/components/admin/AdminWorkspace";
 import {adminOrder} from "@/lib/orders/admin-inspection";
 import {evidenceLabel,type AdminOrder} from "@/lib/orders/admin-inspection-contract";
 import {money,paymentLabels,deliveryLabels} from "@/lib/orders/lifecycle-contract";
@@ -16,9 +16,9 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderNumb
   let order:AdminOrder|null=null,failed=false;
   try{order=await adminOrder(orderNumber);}catch{failed=true;}
   if(!order&&!failed)notFound();
-  return <main className="admin-shell admin-workspace">
-    <header className="admin-workspace-heading"><div><p className="eyebrow">ClutchTopUp administration</p><h1>Order evidence</h1>{order&&<p>{order.order_number}</p>}</div><Link href="/admin/orders" className="secondary-action">Back to orders</Link></header>
-    <AdminNavigation current="/admin/orders"/>
+  return <AdminWorkspace current="/admin/orders">
+    <header className="admin-workspace-heading"><div><h1>Order evidence</h1>{order&&<p>{order.order_number}</p>}</div><Link href="/admin/orders" className="secondary-action">Back to orders</Link></header>
+
     {!order?<section className="ops-panel"><p role="alert">Order inspection unavailable. No financial status can be verified.</p></section>:<>
       <section className="ops-panel ops-order-summary" aria-labelledby="evidence-summary">
         <div className="admin-section-heading"><h2 id="evidence-summary">Reconciliation evidence</h2><p>Internal records only. Bank settlement is not verified by this screen.</p></div>
@@ -34,5 +34,5 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderNumb
       <section className="ops-panel" aria-labelledby="item-records"><h2 id="item-records">Order items</h2>{order.items.length===0?<p>No order items.</p>:<ul className="ops-record-list">{order.items.slice(0,100).map(i=><li key={i.id}><div><strong>{i.name}</strong><span>Quantity: {i.quantity}</span></div><RecordedMoney currency={order.currency} amount={i.subtotal}/></li>)}</ul>}{order.items.length>100&&<p>Showing only 100 items.</p>}</section>
       <aside className="ops-boundary"><strong>Read-only inspection</strong><p>No payment, refund, settlement or delivery action can be performed here. Acknowledging an exception is review only.</p></aside>
     </>}
-  </main>;
+  </AdminWorkspace>;
 }

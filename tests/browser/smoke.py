@@ -411,6 +411,10 @@ with sync_playwright() as p:
     expect(page.get_by_role("link",name=order_number)).to_have_count(0)
     page.goto(APP+"/admin/operations")
     expect(page.get_by_role("heading",name="Operations review")).to_be_visible()
+    nav=page.get_by_role("navigation",name="Administration navigation")
+    expect(nav.get_by_role("link",name="Operations",exact=True)).to_have_attribute("aria-current","page")
+    expect(nav.get_by_role("link")).to_have_count(7)
+    expect(page.get_by_role("link",name="Skip to administration content")).to_have_attribute("href","#admin-content")
     expect(page.get_by_text("No cases on this page.")).to_be_visible()
     # Dashboard reads the same guarded queues; no financial writes.
     page.goto(APP+"/admin")
@@ -497,6 +501,39 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
             page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"admin-evidence-{width}.png"),full_page=True)
+    # Supplier pages are fixture-only: the registered provider is deliberately
+    # unavailable and NEXUS_BASE_URL is absent from the isolated environment.
+    for path,heading,current,shot in [
+        ("/admin/products?created=1","Product catalog","Products","admin-products"),
+        ("/admin/catalog?applied=1&created=999","Catalog sync","Catalog sync","admin-catalog"),
+        ("/admin/nexus","Sandbox connection","Supplier diagnostics","admin-supplier"),
+    ]:
+        page.goto(APP+path)
+        expect(page.get_by_role("heading",name=heading,exact=True)).to_be_visible()
+        expect(nav.get_by_role("link",name=current,exact=True)).to_have_attribute("aria-current","page")
+        if shot=="admin-products":
+            expect(page.get_by_text("Creation request returned.",exact=False)).to_be_visible()
+            expect(page.get_by_text("Product created.",exact=False)).to_have_count(0)
+            expect(page.get_by_role("heading",name="Synthetic top-up",exact=True)).to_be_visible()
+            expect(page.get_by_role("button",name="Deactivate",exact=True)).to_have_count(2)
+        if shot=="admin-catalog":
+            expect(page.get_by_text("Synchronization request returned.",exact=False)).to_be_visible()
+            expect(page.get_by_text("999 created",exact=False)).to_have_count(0)
+            expect(page.get_by_role("heading",name="Provider catalog unavailable")).to_be_visible()
+            expect(page.get_by_role("button",name="Apply approved synchronization")).to_have_count(0)
+        if shot=="admin-supplier":
+            expect(page.get_by_role("heading",name="Catalog lookup blocked")).to_be_visible()
+            expect(page.get_by_text("NEXUS_BASE_URL is not configured.",exact=True)).to_be_visible()
+        for width,height in [(320,720),(390,844),(768,1024),(1440,900)]:
+            page.set_viewport_size({"width":width,"height":height})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (path,width)
+            if shot=="admin-products":
+                form=page.locator(".admin-create-product")
+                field=form.locator(".admin-fulfillment-field")
+                assert field.bounding_box()["width"] >= form.bounding_box()["width"]-2
+                assert form.get_by_role("button",name="Create active product").bounding_box()["y"] >= field.bounding_box()["y"]+field.bounding_box()["height"]
+            if os.environ.get("CTU_UI_SCREENSHOT_DIR"):
+                page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"],f"{shot}-{width}.png"),full_page=True)
     page.goto(APP+"/admin/orders/does-not-exist")
     expect(page.get_by_text("This page could not be found.")).to_be_visible()
     assert page.request.post(APP+"/api/webhooks/monnify",data="{}").status==503

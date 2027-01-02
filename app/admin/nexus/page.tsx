@@ -1,5 +1,4 @@
-import {AdminNavigation} from "@/components/admin/AdminNavigation";
-import Link from "next/link";
+import {AdminWorkspace} from "@/components/admin/AdminWorkspace";
 
 import { requireAdmin } from "@/lib/admin/auth";
 import { nexusProvider } from "@/lib/fulfillment/providers/nexus";
@@ -48,21 +47,15 @@ export default async function NexusAdminPage() {
   }
 
   return (
-    <main className="admin-shell">
-      <header className="admin-header">
+    <AdminWorkspace current="/admin/nexus">
+      <header className="admin-workspace-heading">
         <div>
-          <p className="eyebrow">
-            NEXUS DIAGNOSTIC
-          </p>
+
 
           <h1>Sandbox connection</h1>
         </div>
-
-        <Link href="/admin">
-          Admin
-        </Link>
       </header>
-      <AdminNavigation current="/admin/nexus"/>
+
 
       <section className="admin-grid">
         <article className="admin-card">
@@ -158,7 +151,7 @@ export default async function NexusAdminPage() {
                 <div className="admin-stat">
                   <span>Price</span>
                   <strong>
-                    ${product.cost.toFixed(3)}
+                    {product.currency} {product.cost.toFixed(3)}
                   </strong>
                 </div>
 
@@ -225,6 +218,6 @@ export default async function NexusAdminPage() {
           token.
         </p>
       </section>
-    </main>
+    </AdminWorkspace>
   );
 }

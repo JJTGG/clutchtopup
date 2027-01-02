@@ -1,5 +1,4 @@
-import {AdminNavigation} from "@/components/admin/AdminNavigation";
-import Link from "next/link";
+import {AdminWorkspace} from "@/components/admin/AdminWorkspace";
 
 import { requireAdmin } from "@/lib/admin/auth";
 import { getAdminCatalogOptions } from "@/lib/catalog/admin";
@@ -48,45 +47,41 @@ export default async function AdminProductsPage({
   ]);
 
   return (
-    <main className="admin-shell">
-      <header className="admin-header">
+    <AdminWorkspace current="/admin/products">
+      <header className="admin-workspace-heading">
         <div>
-          <p className="eyebrow">PRODUCTS</p>
+
           <h1>Product catalog</h1>
           <p className="lead">
             Create and control the products ClutchTopUp
             can sell.
           </p>
         </div>
-
-        <Link href="/admin">← Admin</Link>
       </header>
-      <AdminNavigation current="/admin/products"/>
+
 
       {params.error && (
-        <div className="admin-notice error">
-          {params.error}
+        <div className="admin-notice error" role="alert">
+          Product request reported an error. Review the current records before retrying.
         </div>
       )}
 
       {params.created === "1" && (
-        <div className="admin-notice success">
-          Product created. It is active but remains
-          unavailable to customers until it has an
-          available provider mapping.
+        <div className="admin-notice" role="status">
+          Creation request returned. Verify the product in the current records below. An active product is not necessarily sellable.
         </div>
       )}
 
       {params.updated === "1" && (
-        <div className="admin-notice success">
-          Product status updated.
+        <div className="admin-notice" role="status">
+          Status request returned. Verify the current product state below.
         </div>
       )}
 
       <section className="admin-section">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">NEW PRODUCT</p>
+
             <h2>Create product</h2>
           </div>
         </div>
@@ -102,7 +97,7 @@ export default async function AdminProductsPage({
         ) : (
           <form
             action={createProductAction}
-            className="admin-form"
+            className="admin-form admin-create-product"
           >
             <label>
               Game
@@ -166,7 +161,7 @@ export default async function AdminProductsPage({
               />
             </label>
 
-            <label>
+            <label className="admin-fulfillment-field">
               Fulfillment configuration
               <textarea
                 name="fulfillmentConfig"
@@ -188,7 +183,7 @@ export default async function AdminProductsPage({
       <section className="admin-section">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">CURRENT PRODUCTS</p>
+
             <h2>
               {products.length} product
               {products.length === 1
@@ -295,7 +290,7 @@ export default async function AdminProductsPage({
                     )}
                   />
 
-                  <button type="submit">
+                  <button className="secondary-action admin-product-toggle" type="submit">
                     {product.is_active
                       ? "Deactivate"
                       : "Activate"}
@@ -306,6 +301,6 @@ export default async function AdminProductsPage({
           </div>
         )}
       </section>
-    </main>
+    </AdminWorkspace>
   );
 }

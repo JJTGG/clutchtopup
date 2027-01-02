@@ -17,7 +17,7 @@ await q("insert into public.roles(name) values('admin')");
 await q("insert into public.user_roles(user_id,role_id) select $1,id from public.roles where name='admin'",[ids.admin]);
 const game={id:ids.game,name:"Synthetic game",slug:"synthetic",description:"Local fixture",image_url:null,is_active:true};
 const config={fields:[{key:"player",label:"Player ID",type:"number",required:true}],regionRequired:false};
-const product={id:ids.product,name:"Synthetic top-up",slug:"synthetic-topup",description:"Local fixture",price:10.25,currency:"NGN",fulfillment_config:config,games:game};
+const product={id:ids.product,name:"Synthetic top-up",slug:"synthetic-topup",description:"Local fixture",price:10.25,currency:"NGN",fulfillment_config:config,games:game,is_active:true};
 await q("insert into public.games(id,name,slug) values($1,$2,$3)",[game.id,game.name,game.slug]);
 await q("insert into public.products(id,game_id,name,slug,price,currency,fulfillment_config) values($1,$2,$3,$4,10.25,'NGN',$5)",[product.id,game.id,product.name,product.slug,JSON.stringify(config)]);
 const unmapped={...product,id:"a3000000-0000-4000-8000-000000000002",name:"Unmapped fixture product",slug:"unmapped-fixture"};
@@ -116,6 +116,12 @@ const server=createServer((req,res)=>{
       return match?json(res,200,match):json(res,406,{code:"PGRST116",message:"No product"});
     }
     return json(res,200,products);
+   }
+   if(req.method==="GET"&&path==="/rest/v1/catalog_providers"&&token==="synthetic-local-service"){
+    return json(res,200,[{id:ids.provider,slug:"test",name:"Fixture",is_active:true}]);
+   }
+   if(req.method==="GET"&&path==="/rest/v1/product_provider_mappings"&&actor?.id===ids.admin){
+    return json(res,200,[{id:"a5000000-0000-4000-8000-000000000001",product_id:ids.product,provider_product_id:"fixture",available:true,catalog_providers:{name:"Fixture",slug:"test"}}]);
    }
    if(path==="/rest/v1/user_roles"&&token==="synthetic-local-service"){
     return json(res,200,url.searchParams.get("user_id")==="eq."+ids.admin?[{roles:{name:"admin"}}]:[]);
