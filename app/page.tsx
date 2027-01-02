@@ -22,27 +22,16 @@ export default async function HomePage() {
       <section className="market-hero" aria-labelledby="market-heading">
         <div className="market-hero-copy">
           <h1 id="market-heading">Your digital world,<br className="hero-break" /> topped up.</h1>
-          <p>Explore digital services in one place, starting with game credits and top-ups.</p>
+          <p>Browse available game top-ups and track your orders.</p>
           <div className="market-actions">
-            <a href="#services" className="primary-action">Explore services <span aria-hidden="true">↓</span></a>
+            <Link href="/games" className="primary-action">Browse games</Link>
             <Link href="/orders" className="secondary-action">Track orders</Link>
           </div>
         </div>
-        <div className="market-hero-guide">
-          <h2>How to order</h2>
-          <ol>
-            <li><strong>Choose a product</strong><span>Review the details and price.</span></li>
-            <li><strong>Verify the recipient</strong><span>Sign in and enter the required information.</span></li>
-            <li><strong>Follow your order</strong><span>Track payment and delivery separately.</span></li>
-          </ol>
+        <div className="market-search">
+          <CatalogueSearch action="/games" scope="games" query={parseSearchQuery(undefined)} />
         </div>
       </section>
-
-      <div className="market-search">
-        <CatalogueSearch action="/games" scope="games" query={parseSearchQuery(undefined)} />
-      </div>
-
-      <CategoryDirectory />
 
       <section className="market-section" aria-labelledby="games-heading">
         <SectionHeading id="games-heading" title="Gaming catalogue"
@@ -60,6 +49,8 @@ export default async function HomePage() {
           </div>
         )}
       </section>
+
+      <CategoryDirectory />
     </StorefrontLayout>
   );
 }

@@ -47,6 +47,18 @@ def assert_marketplace(browser):
         expect(page.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Marketplace")).to_have_attribute("aria-current", "page")
         directory = page.get_by_role("region", name="Explore services")
         expect(directory.get_by_role("listitem")).to_have_count(7)
+        catalogue = page.get_by_role("region", name="Gaming catalogue")
+        assert catalogue.bounding_box()["y"] < directory.bounding_box()["y"]
+        page.evaluate("document.fonts.ready")
+        for family in ["Inter", "Manrope"]:
+            assert page.evaluate("(family) => [...document.fonts].some(f => f.family === family && f.status === 'loaded')", family), family
+        footer = page.get_by_role("contentinfo")
+        for label, href in [
+            ("clutchtopup@gmail.com", "mailto:clutchtopup@gmail.com"),
+            ("+234 905 234 8572", "tel:+2349052348572"),
+            ("WhatsApp", "https://wa.me/2349052348572"),
+        ]:
+            expect(footer.get_by_role("link", name=label, exact=True)).to_have_attribute("href", href)
         for name in categories:
             card = directory.get_by_role("listitem").filter(has=page.get_by_role("heading", name=name, exact=True))
             expect(card).to_have_count(1)
@@ -63,6 +75,10 @@ def assert_marketplace(browser):
         page.keyboard.press("Enter")
         expect(page.get_by_role("main")).to_be_focused()
         search=page.get_by_role("search", name="Search games")
+        hero = page.locator(".market-hero").bounding_box()
+        for control in [search.get_by_role("searchbox"), search.get_by_role("button", name="Search")]:
+            box = control.bounding_box()
+            assert box["x"] >= hero["x"] + 15 and box["x"] + box["width"] <= hero["x"] + hero["width"] - 15, (width, box, hero)
         search.get_by_role("searchbox").fill("SYNTHETIC")
         search.get_by_role("button", name="Search").click()
         page.wait_for_url(APP + "/games?q=SYNTHETIC")
