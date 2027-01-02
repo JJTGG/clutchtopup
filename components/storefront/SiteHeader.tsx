@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StorefrontIcon } from "./StorefrontIcon";
 import { createClient } from "@/lib/supabase/server";
 
 export type StorefrontSection = "marketplace" | "games" | "orders" | "account" | "login";
@@ -21,13 +22,13 @@ export async function SiteHeader({ current }: { current?: StorefrontSection }) {
           Clutch<span>TopUp</span>
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
-          <Link href="/" aria-current={current === "marketplace" ? "page" : undefined}>Marketplace</Link>
-          <Link href="/games" aria-current={current === "games" ? "page" : undefined}>Gaming</Link>
-          <Link href="/orders" aria-current={current === "orders" ? "page" : undefined}>Orders</Link>
+          <Link href="/" aria-current={current === "marketplace" ? "page" : undefined}><StorefrontIcon name="marketplace" /><span>Marketplace</span></Link>
+          <Link href="/games" aria-current={current === "games" ? "page" : undefined}><StorefrontIcon name="gaming" /><span>Gaming</span></Link>
+          <Link href="/orders" aria-current={current === "orders" ? "page" : undefined}><StorefrontIcon name="orders" /><span>Orders</span></Link>
           {signedIn ? (
-            <Link href="/account" aria-current={current === "account" ? "page" : undefined}>Account</Link>
+            <Link href="/account" aria-current={current === "account" ? "page" : undefined}><StorefrontIcon name="account" /><span>Account</span></Link>
           ) : (
-            <Link href="/auth/login" aria-current={current === "login" ? "page" : undefined}>Log in</Link>
+            <Link href="/auth/login" aria-current={current === "login" ? "page" : undefined}><StorefrontIcon name="account" /><span>Log in</span></Link>
           )}
         </nav>
       </div>

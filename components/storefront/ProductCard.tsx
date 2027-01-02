@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StorefrontIcon } from "./StorefrontIcon";
 
 // Display the existing catalogue price without currency conversion or
 // client-side arithmetic. Checkout independently revalidates eligibility.
@@ -15,7 +16,7 @@ export function ProductCard({ id, name, description, currency, price }: {
       <div className="product-card-footer">
         <strong>{currency} {price}</strong>
         <Link href={`/checkout/${encodeURIComponent(id)}`} className="product-action" aria-label={`Select ${name}`}>
-          Select <span aria-hidden="true">→</span>
+          Select <StorefrontIcon name="arrow" />
         </Link>
       </div>
     </article>

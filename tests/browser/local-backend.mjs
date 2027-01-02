@@ -92,13 +92,21 @@ const server=createServer((req,res)=>{
    // server is loopback-only and all records are synthetic.
    if(path==="/fixture/catalogue-mode"&&req.method==="POST"){
     const v=await body(req);
-    if(!["normal","empty","error"].includes(v.mode))return json(res,400,{message:"Invalid fixture mode"});
+    if(!["normal","empty","error","artwork"].includes(v.mode))return json(res,400,{message:"Invalid fixture mode"});
     catalogueMode=v.mode;
     return json(res,200,{mode:catalogueMode});
    }
    if(path==="/rest/v1/games"){
     if(catalogueMode==="error")return json(res,503,{message:"Synthetic catalogue unavailable"});
     if(catalogueMode==="empty")return url.searchParams.has("slug")?json(res,406,{code:"PGRST116",message:"No game"}):json(res,200,[]);
+    if(catalogueMode==="artwork"&&!url.searchParams.has("slug")){
+      const sample=(n,name,image_url)=>({...game,id:`fixture-artwork-${n}`,slug:`artwork-${n}`,name,image_url});
+      return json(res,200,[game,
+        sample(1,"Fixture artwork","https://catalogue.example.invalid/ok.png"),
+        sample(2,"Fixture missing artwork","https://catalogue.example.invalid/missing.png"),
+        sample(3,"Fixture invalid artwork","javascript:alert(1)"),
+        sample(4,"Fixture long name "+"Catalogues".repeat(12),null)]);
+    }
     return json(res,200,url.searchParams.has("slug")?game:[game]);
    }
    if(path==="/rest/v1/products"){

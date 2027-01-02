@@ -1,4 +1,5 @@
 """Local-only Chromium smoke test. No production network or credentials."""
+import base64
 import json
 import os
 import urllib.request
@@ -45,6 +46,23 @@ def assert_marketplace(browser):
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert_layout(page, "/", "Your digital world, topped up.")
         expect(page.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Marketplace")).to_have_attribute("aria-current", "page")
+        nav = page.get_by_role("navigation", name="Main navigation")
+        assert nav.locator("a").count() == 4
+        if width <= 700:
+            assert nav.evaluate("(el) => getComputedStyle(el).position") == "fixed"
+            before = nav.bounding_box()
+            assert abs(before["y"] + before["height"] - height) <= 1
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            assert nav.bounding_box() == before
+            support = page.get_by_role("link", name="WhatsApp", exact=True)
+            support.scroll_into_view_if_needed()
+            assert support.bounding_box()["y"] + support.bounding_box()["height"] <= before["y"], (width, support.bounding_box(), before)
+            for item in nav.locator("a").all():
+                assert item.bounding_box()["height"] >= 44
+                assert item.bounding_box()["width"] >= 44
+            page.evaluate("window.scrollTo(0, 0)")
+        else:
+            assert nav.evaluate("(el) => getComputedStyle(el).position") != "fixed"
         directory = page.get_by_role("region", name="Explore services")
         expect(directory.get_by_role("listitem")).to_have_count(7)
         catalogue = page.get_by_role("region", name="Gaming catalogue")
@@ -100,6 +118,9 @@ def assert_marketplace(browser):
         page.get_by_role("link").filter(has=page.get_by_role("heading", name="Synthetic game")).click()
         page.wait_for_url(APP + "/games/synthetic")
         assert_layout(page, "/games/synthetic", "Synthetic game")
+        expect(nav.get_by_role("link", name="Gaming")).to_have_attribute("aria-current", "page")
+        expect(page.locator(".game-hero .game-artwork")).to_be_visible()
+
         expect(page.get_by_role("heading", name="Unmapped fixture product")).to_have_count(0)
         expect(page.get_by_role("link", name="Select Synthetic top-up")).to_be_visible()
         page.get_by_role("searchbox").fill("unmapped")
@@ -122,10 +143,40 @@ def assert_marketplace(browser):
             # Optional local-only review; screenshots contain synthetic data.
             page.goto(APP + "/")
             page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"marketplace-{width}.png"), full_page=True)
+            page.screenshot(path=os.path.join(os.environ["CTU_UI_SCREENSHOT_DIR"], f"marketplace-viewport-{width}.png"))
         assert not errors, errors
         ctx.close()
     ctx, page = page_for(browser)
     try:
+        # The only external-looking requests are intercepted in the browser,
+        # never sent over the network. No real game assets or user data.
+        assert page.request.post(BACKEND + "/fixture/catalogue-mode", data={"mode": "artwork"}).ok
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM49tUWAAR9AfkPj2grAAAAAElFTkSuQmCC")
+        def image_fixture(route):
+            assert not route.request.headers.get("referer")
+            if route.request.url.endswith("/ok.png"):
+                route.fulfill(status=200, content_type="image/png", body=png)
+            else:
+                route.fulfill(status=404, body="")
+        ctx.route("https://catalogue.example.invalid/**", image_fixture)
+        for w in (320, 390, 768, 1440):
+            page.set_viewport_size({"width": w, "height": 844})
+            page.goto(APP + "/games")
+            expect(page.locator(".game-card")).to_have_count(5)
+            good = page.locator(".game-card").filter(has=page.get_by_role("heading", name="Fixture artwork", exact=True))
+            bad = page.locator(".game-card").filter(has=page.get_by_role("heading", name="Fixture missing artwork", exact=True))
+            invalid = page.locator(".game-card").filter(has=page.get_by_role("heading", name="Fixture invalid artwork", exact=True))
+            good.scroll_into_view_if_needed()
+            expect(good.locator("img")).to_be_visible()
+            good.locator("img").evaluate("(el) => el.decode()")
+            bad.scroll_into_view_if_needed()
+            expect(bad.locator("img")).to_be_hidden()
+            expect(bad.locator(".game-artwork")).to_be_visible()
+            expect(invalid.locator("img")).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.goto(APP + "/")
+        expect(page.locator(".market-game-grid .game-card")).to_have_count(4)
+        assert page.request.post(BACKEND + "/fixture/catalogue-mode", data={"mode": "normal"}).ok
         for suffix in ["?q=game&q=credits", "?q=" + "x"*81, "?q=%00"]:
             page.goto(APP + "/games" + suffix)
             expect(page.get_by_text("Search could not be completed. Edit your search above.")).to_be_visible()

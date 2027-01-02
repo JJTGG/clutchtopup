@@ -18,9 +18,8 @@ export default async function GamesPage({ searchParams }: {
   const matches = games === null ? [] : filterCatalogue(games, query);
 
   return (
-    <StorefrontLayout current="games">
+    <StorefrontLayout current="games" className="catalogue-page">
       <section className="page-intro">
-        <p className="eyebrow">MARKETPLACE / GAMING</p>
         <h1>Choose a game.</h1>
         <p className="lead">Select a game to check its listed top-ups.</p>
       </section>

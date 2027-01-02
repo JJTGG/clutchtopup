@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CatalogueSearch } from "@/components/storefront/CatalogueSearch";
 import { CatalogueState } from "@/components/storefront/CatalogueState";
 import { SectionHeading } from "@/components/storefront/SectionHeading";
+import { GameArtwork } from "@/components/storefront/GameArtwork";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { filterCatalogue, parseSearchQuery } from "@/lib/catalog/discovery";
 import { notFound } from "next/navigation";
@@ -29,28 +30,14 @@ export default async function GamePage({
   const matches = filterCatalogue(products, query);
 
   return (
-    <StorefrontLayout>
+    <StorefrontLayout current="games" className="catalogue-page game-detail-page">
         <Link href="/games" className="back-link">
           ← Games
         </Link>
 
-        <section
-          className="game-hero"
-          style={
-            game.image_url
-              ? {
-                  backgroundImage: `linear-gradient(
-                    90deg,
-                    rgba(8, 9, 11, 0.96) 0%,
-                    rgba(8, 9, 11, 0.76) 45%,
-                    rgba(8, 9, 11, 0.22) 100%
-                  ), url("${game.image_url}")`,
-                }
-              : undefined
-          }
-        >
-          <div>
-            <p className="eyebrow">GAME</p>
+        <section className="game-hero">
+          <GameArtwork imageUrl={game.image_url} eager />
+          <div className="game-hero-copy">
             <h1>{game.name}</h1>
 
             {game.description && (

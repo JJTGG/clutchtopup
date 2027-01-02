@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StorefrontIcon } from "./StorefrontIcon";
 import { SectionHeading } from "./SectionHeading";
 import { categories } from "@/lib/catalog/categories";
 import type { MarketplaceCategory } from "@/lib/catalog/categories";
@@ -7,12 +8,13 @@ function CategoryCard({ category }: { category: MarketplaceCategory }) {
   if (category.state === "browse") {
     return (
       <li className="category-card category-card-browse">
+        <span className="category-icon"><StorefrontIcon name="gaming" /></span>
         <div>
           <h3>{category.name}</h3>
           <p>{category.description}</p>
         </div>
         <Link className="category-action" href={category.href}>
-          Browse games <span aria-hidden="true">→</span>
+          Browse games <StorefrontIcon name="arrow" />
         </Link>
       </li>
     );
@@ -20,6 +22,7 @@ function CategoryCard({ category }: { category: MarketplaceCategory }) {
 
   return (
     <li className="category-card category-card-unavailable">
+      <span className="category-icon"><StorefrontIcon name={category.id === "airtime" || category.id === "data" || category.id === "gift-cards" || category.id === "utilities" || category.id === "connectivity" || category.id === "mobility" ? category.id : "marketplace"} /></span>
       <div>
         <h3>{category.name}</h3>
         <p>{category.description}</p>

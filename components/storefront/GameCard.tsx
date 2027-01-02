@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { GameArtwork } from "./GameArtwork";
+import { StorefrontIcon } from "./StorefrontIcon";
 
 type GameCardProps = {
   name: string;
@@ -8,42 +10,17 @@ type GameCardProps = {
   headingLevel?: 2 | 3;
 };
 
-export function GameCard({
-  name,
-  slug,
-  description,
-  imageUrl,
-  headingLevel = 2,
-}: GameCardProps) {
+export function GameCard({ name, slug, description, imageUrl, headingLevel = 2 }: GameCardProps) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <Link
-      href={`/games/${encodeURIComponent(slug)}`}
-      className="game-card"
-      style={
-        imageUrl
-          ? {
-              backgroundImage: `linear-gradient(
-                180deg,
-                rgba(8, 9, 11, 0.05) 0%,
-                rgba(8, 9, 11, 0.28) 45%,
-                rgba(8, 9, 11, 0.96) 100%
-              ), url("${imageUrl}")`,
-            }
-          : undefined
-      }
-    >
+    <Link href={`/games/${encodeURIComponent(slug)}`} className="game-card">
+      <GameArtwork imageUrl={imageUrl} />
       <div className="game-card-content">
         <div>
-          <p className="game-card-kicker">GAME</p>
           <Heading>{name}</Heading>
-
           {description && <p>{description}</p>}
         </div>
-
-        <span className="game-card-action" aria-hidden="true">
-          →
-        </span>
+        <span className="game-card-action" aria-hidden="true"><StorefrontIcon name="arrow" /></span>
       </div>
     </Link>
   );
